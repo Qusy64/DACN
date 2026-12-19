@@ -1,0 +1,113 @@
+{
+ "args": {
+  "method": "fednh",
+  "overrides": "{}",
+  "dataset": "trustiov",
+  "clients": 100,
+  "alpha": "0.01",
+  "model": "StandardMLP",
+  "mode": "val",
+  "seed": 42,
+  "rounds": 3,
+  "max_train": 64,
+  "eval_stride": 20,
+  "threads": 2,
+  "out": "quick/fednh.json"
+ },
+ "config": {
+  "group_avg": true,
+  "anchors": true,
+  "cb": false,
+  "replay": false,
+  "kd": false,
+  "drift": false,
+  "fedrs": 1.0,
+  "scale": 30.0,
+  "rho": 0.9,
+  "lr": 0.01,
+  "momentum": 0.9,
+  "weight_decay": 1e-05,
+  "lr_decay": 0.99,
+  "clip": 10.0,
+  "lambda_replay": 1.0,
+  "lambda_kd": 1.0,
+  "memory": 200,
+  "normalize_prototypes": false,
+  "eval_private": "final"
+ },
+ "classes": [
+  "BENIGN",
+  "ON_OFF",
+  "OPPORTUNISTIC",
+  "SELF_PROMOTING"
+ ],
+ "eval_windows": 780,
+ "train_windows": 5497,
+ "history": [
+  {
+   "round": 1,
+   "train_loss": 2.9577029752731323,
+   "global": {
+    "macro_f1": 0.11885681763105055,
+    "accuracy": 0.04615384615384615,
+    "per_class_recall": {
+     "BENIGN": 0.004310344827586207,
+     "ON_OFF": 0.032258064516129024,
+     "OPPORTUNISTIC": 0.5882352941176469,
+     "SELF_PROMOTING": 0.6111111111111112
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.1188568176310506
+   }
+  },
+  {
+   "round": 2,
+   "train_loss": 2.923072711229324,
+   "global": {
+    "macro_f1": 0.25237693400247874,
+    "accuracy": 0.13974358974358972,
+    "per_class_recall": {
+     "BENIGN": 0.09051724137931033,
+     "ON_OFF": 0.2580645161290322,
+     "OPPORTUNISTIC": 0.3529411764705882,
+     "SELF_PROMOTING": 0.888888888888889
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.25237693400247874
+   }
+  },
+  {
+   "round": 3,
+   "train_loss": 2.816223517656326,
+   "global": {
+    "macro_f1": 0.337984831481529,
+    "accuracy": 0.44358974358974357,
+    "per_class_recall": {
+     "BENIGN": 0.43821839080459773,
+     "ON_OFF": 0.5161290322580644,
+     "OPPORTUNISTIC": 0.1176470588235294,
+     "SELF_PROMOTING": 0.6388888888888888
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.3379848314815291
+   },
+   "private": {
+    "macro_f1": 0.32997080475547125,
+    "accuracy": 0.4413717948717949,
+    "per_class_recall": {
+     "BENIGN": 0.43520114942528737,
+     "ON_OFF": 0.5516129032258065,
+     "OPPORTUNISTIC": 0.09588235294117645,
+     "SELF_PROMOTING": 0.6288888888888888
+    }
+   },
+   "by_group_private": {
+    "StandardMLP": 0.32997080475547125
+   }
+  }
+ ],
+ "elapsed_s": 2.6426093578338623
+}

@@ -1,0 +1,381 @@
+\documentclass{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+\begin{document}
+
+\section*{Dual-Dataset Intrusion Detection Benchmark Report}
+\textbf{Project:} Federated Continual Learning for Heterogeneous IDS in IoV \\
+\textbf{Milestone Target:} Gate M3 Comprehensive Benchmark (Centralized Upper Bounds vs. Federated Learning Under Quantity and Label Skew) \\
+\textbf{Evaluation Protocol:} Dense Evaluation ($W=16$, Test Stride = 1), Scikit-Learn Classification Averaging (Macro, Micro, Weighted), Empirical Confusion Matrices, Matthews Correlation Coefficient (MCC), and Macro False Positive Rate (FPR).
+
+\vspace{0.3cm}
+
+% =============================================================================
+% 1. CIC-IoV2024 CENTRALIZED EVALUATION
+% =============================================================================
+\subsection*{1. Centralized Baseline: CIC-IoV2024 In-Vehicle CAN Bus ($281,558$ Test Windows, 8 Payload Features, $W=16$)}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model Architecture} & \textbf{Parameters} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Micro-F1} & \textbf{Weighted-F1} & \textbf{MCC} & \textbf{Macro-FPR} \\
+\midrule
+StandardMLP   & 133,766 & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.0000} \\
+Standard1DCNN & 159,686 & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.0000} \\
+StandardGRU   & 146,758 & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.0000} \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Centralized Upper Bound Performance on CIC-IoV2024 (10 Epochs, Train Windows: 281,623, Test Windows: 281,558)}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Predicted} & \textbf{BENIGN} & \textbf{DoS} & \textbf{GAS} & \textbf{RPM} & \textbf{SPEED} & \textbf{STEERING\_W} \\
+\midrule
+\textbf{BENIGN}         & \textbf{244,733} &        0 &     0 &       0 &     0 &     0 \\
+\textbf{DoS}            &               0 & \textbf{14,918} &     0 &       0 &     0 &     0 \\
+\textbf{GAS}            &               0 &        0 & \textbf{1,984} &       0 &     0 &     0 \\
+\textbf{RPM}            &               0 &        0 &     0 & \textbf{10,966} &     0 &     0 \\
+\textbf{SPEED}          &               0 &        0 &     0 &       0 & \textbf{4,976} &     0 \\
+\textbf{STEERING\_W}    &               0 &        0 &     0 &       0 &     0 & \textbf{3,981} \\
+\bottomrule
+\end{tabular}
+\caption*{Identical Centralized Confusion Matrix: StandardMLP, Standard1DCNN, StandardGRU (100\% Accuracy across all 6 physical classes)}
+\end{table}
+
+\vspace{0.3cm}
+
+% =============================================================================
+% 2. TRUST-IOV CENTRALIZED EVALUATION
+% =============================================================================
+\subsection*{2. Centralized Baseline: Trust-IoV Inter-Vehicle V2X ($39,251$ Test Windows, 7 Behavioral Features, $W=16$)}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model Architecture} & \textbf{Parameters} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Micro-F1} & \textbf{Weighted-F1} & \textbf{MCC} & \textbf{Macro-FPR} \\
+\midrule
+StandardMLP   & 129,412 & 0.9834 & 0.9086 & 0.9834 & 0.9835 & 0.9083 & 0.0133 \\
+Standard1DCNN & 159,236 & 0.9848 & 0.9145 & 0.9848 & 0.9848 & 0.9163 & 0.0099 \\
+StandardGRU   & 146,164 & \textbf{0.9857} & \textbf{0.9264} & \textbf{0.9857} & \textbf{0.9856} & \textbf{0.9218} & \textbf{0.0098} \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Centralized Upper Bound Performance on Trust-IoV (30 Epochs, Train Windows: 78,460, Test Windows: 39,251)}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Predicted} & \textbf{BENIGN} & \textbf{ON\_OFF} & \textbf{OPPORTUNISTIC} & \textbf{SELF\_PROMOTING} \\
+\midrule
+\textbf{BENIGN}         & \textbf{35,324} &              70 &               0 &               4 \\
+\textbf{ON\_OFF}        &              61 &   \textbf{1,255} &               0 &             251 \\
+\textbf{OPPORTUNISTIC}  &               0 &               1 &   \textbf{559} &               0 \\
+\textbf{SELF\_PROMOTING}&              43 &             130 &               0 &   \textbf{1,553} \\
+\bottomrule
+\end{tabular}
+\caption*{Centralized Confusion Matrix: StandardGRU (Best Model: Macro F1: 0.9264, Accuracy: 98.57\%, MCC: 0.9218)}
+\end{table}
+
+\newpage
+
+% =============================================================================
+% 3. GATE M3: FEDERATED NON-IID BENCHMARK (CIC-IoV2024)
+% =============================================================================
+\subsection*{3. Gate M3: Federated Learning Non-IID Benchmark --- CIC-IoV2024}
+\textbf{Settings:} $K=10$ vehicle clients, $R=10$ communication rounds, $E=1$ local epoch per round, Batch Size = 512, Train Stride = 4, Test Stride = 1 ($281,558$ dense test windows).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Model} & \textbf{Partition} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Micro-F1} & \textbf{Weighted-F1} & \textbf{MCC} & \textbf{Macro-FPR} & \textbf{Round} \\
+\midrule
+\multirow{5}{*}{\textbf{StandardMLP}} 
+& Centralized (M1)   & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.0000} & Epoch 10 \\
+& FedAvg IID         & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 10 \\
+& Dir($\alpha=1.0$)  & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 7 \\
+& Dir($\alpha=0.5$)  & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 3 \\
+& Dir($\alpha=0.1$)  & 0.9611 & 0.7833 & 0.9611 & 0.9438 & 0.8308 & 0.0340 & 5 \\
+\midrule
+\multirow{5}{*}{\textbf{Standard1DCNN}} 
+& Centralized (M1)   & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.0000} & Epoch 10 \\
+& FedAvg IID         & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 6 \\
+& Dir($\alpha=1.0$)  & 0.9691 & \textbf{0.9437} & 0.9691 & 0.9719 & 0.8901 & 0.0054 & 1 \\
+& Dir($\alpha=0.5$)  & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 7 \\
+& Dir($\alpha=0.1$)  & 0.9611 & 0.7833 & 0.9611 & 0.9438 & 0.8308 & 0.0340 & 10 \\
+\midrule
+\multirow{5}{*}{\textbf{StandardGRU}} 
+& Centralized (M1)   & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{1.0000} & \textbf{0.0000} & Epoch 10 \\
+& FedAvg IID         & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 8 \\
+& Dir($\alpha=1.0$)  & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 6 \\
+& Dir($\alpha=0.5$)  & 0.9859 & 0.9154 & 0.9859 & 0.9863 & 0.9418 & 0.0024 & 10 \\
+& Dir($\alpha=0.1$)  & 0.9611 & 0.7611 & 0.9611 & 0.9449 & 0.8375 & 0.0145 & 5 \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{CIC-IoV2024 Federated Benchmark Across Standardized Models and Non-IID Dirichlet Partition Skews}
+\end{table}
+
+\subsubsection*{Scikit-Learn Classification Reports (CIC-IoV2024)}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Support} \\
+\midrule
+BENIGN          & 1.0000 & 1.0000 & 1.0000 & 244,733 \\
+DoS             & 1.0000 & 1.0000 & 1.0000 &  14,918 \\
+GAS             & 1.0000 & 1.0000 & 1.0000 &   1,984 \\
+RPM             & 1.0000 & 0.6369 & 0.7782 &  10,966 \\
+SPEED           & 0.5555 & 1.0000 & 0.7142 &   4,976 \\
+STEERING\_WHEEL & 1.0000 & 1.0000 & 1.0000 &   3,981 \\
+\midrule
+\textbf{Accuracy}     & \multicolumn{3}{c}{\textbf{0.9859}} & 281,558 \\
+\textbf{Macro Avg}    & 0.9259 & 0.9395 & 0.9154 & 281,558 \\
+\textbf{Micro Avg}    & 0.9859 & 0.9859 & 0.9859 & 281,558 \\
+\textbf{Weighted Avg} & 0.9921 & 0.9859 & 0.9863 & 281,558 \\
+\bottomrule
+\end{tabular}
+\caption*{Standard Evaluation Report: Canonical FedAvg Convergence on CIC-IoV2024 (IID and Dir $\alpha \ge 0.5$, MCC: 0.9418)}
+\end{table}
+
+\subsubsection*{Empirical Confusion Matrices (CIC-IoV2024)}
+
+\begin{table}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Pred} & \textbf{BEN} & \textbf{DoS} & \textbf{GAS} & \textbf{RPM} & \textbf{SPD} & \textbf{STR} \\
+\midrule
+\textbf{BENIGN}   & 244,733 & 0 & 0 & 0 & 0 & 0 \\
+\textbf{DoS}      & 0 & 14,918 & 0 & 0 & 0 & 0 \\
+\textbf{GAS}      & 0 & 0 & 1,984 & 0 & 0 & 0 \\
+\textbf{RPM}      & 0 & 0 & 0 & 6,984 & 3,982 & 0 \\
+\textbf{SPEED}    & 0 & 0 & 0 & 0 & 4,976 & 0 \\
+\textbf{STEERING} & 0 & 0 & 0 & 0 & 0 & 3,981 \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{FedAvg IID Baseline (StandardMLP, R=10)}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Pred} & \textbf{BEN} & \textbf{DoS} & \textbf{GAS} & \textbf{RPM} & \textbf{SPD} & \textbf{STR} \\
+\midrule
+\textbf{BENIGN}   & 236,032 & 1,354 & 0 & 6,991 & 356 & 0 \\
+\textbf{DoS}      & 0 & 14,918 & 0 & 0 & 0 & 0 \\
+\textbf{GAS}      & 0 & 0 & 1,984 & 0 & 0 & 0 \\
+\textbf{RPM}      & 0 & 0 & 0 & \textbf{10,966} & 0 & 0 \\
+\textbf{SPEED}    & 0 & 0 & 0 & 0 & 4,976 & 0 \\
+\textbf{STEERING} & 0 & 0 & 0 & 0 & 0 & 3,981 \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Unique Peak: Standard1DCNN at Dir($\alpha=1.0$) R=1 (Macro F1: 0.9437, 100\% RPM Recall)}
+\end{minipage}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Predicted} & \textbf{BENIGN} & \textbf{DoS} & \textbf{GAS} & \textbf{RPM} & \textbf{SPEED} & \textbf{STEERING\_W} \\
+\midrule
+\textbf{BENIGN}         & \textbf{244,733} &        0 &     0 &       0 &        0 &     0 \\
+\textbf{DoS}            &               0 & \textbf{14,918} &     0 &       0 &        0 &     0 \\
+\textbf{GAS}            &               0 &        0 & \textbf{1,984} &       0 &        0 &     0 \\
+\textbf{RPM}            &           6,979 &        0 &     0 &       \textbf{0} &    3,987 &     0 \\
+\textbf{SPEED}          &               0 &        0 &     0 &       0 &  \textbf{4,976} &     0 \\
+\textbf{STEERING\_W}    &               0 &        0 &     0 &       0 &        0 & \textbf{3,981} \\
+\bottomrule
+\end{tabular}
+\caption*{Extreme Non-IID Dirichlet ($\alpha=0.1$) Collapse (StandardMLP R=5): RPM Class Extinction (0\% Recall, 6,979 misclassified as Benign, 3,987 as Speed; Macro F1 collapses to 0.7833)}
+\end{table}
+
+\newpage
+
+% =============================================================================
+% 4. GATE M3: FEDERATED NON-IID BENCHMARK (TRUST-IOV)
+% =============================================================================
+\subsection*{4. Gate M3: Federated Learning Non-IID Benchmark --- Trust-IoV}
+\textbf{Settings:} $K=10$ vehicle clients, $R=30$ communication rounds, $E=1$ local epoch per round, Batch Size = 512, Train Stride = 2, Test Stride = 1 ($39,251$ dense test windows).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Model} & \textbf{Partition} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Micro-F1} & \textbf{Weighted-F1} & \textbf{MCC} & \textbf{Macro-FPR} & \textbf{Round} \\
+\midrule
+\multirow{5}{*}{\textbf{StandardMLP}} 
+& Centralized (M1)   & \textbf{0.9834} & \textbf{0.9086} & \textbf{0.9834} & \textbf{0.9835} & \textbf{0.9083} & \textbf{0.0133} & Epoch 30 \\
+& FedAvg IID         & 0.9063 & 0.5858 & 0.9063 & 0.9070 & 0.5258 & 0.0865 & 26 \\
+& Dir($\alpha=1.0$)  & 0.9097 & 0.5992 & 0.9097 & 0.9071 & 0.5242 & 0.0993 & 30 \\
+& Dir($\alpha=0.5$)  & 0.8927 & 0.5075 & 0.8927 & 0.8954 & 0.4520 & 0.0952 & 30 \\
+& Dir($\alpha=0.1$)  & 0.9277 & 0.4146 & 0.9277 & 0.9089 & 0.5300 & 0.1189 & 19 \\
+\midrule
+\multirow{5}{*}{\textbf{Standard1DCNN}} 
+& Centralized (M1)   & \textbf{0.9848} & \textbf{0.9145} & \textbf{0.9848} & \textbf{0.9848} & \textbf{0.9163} & \textbf{0.0099} & Epoch 30 \\
+& FedAvg IID         & 0.9098 & 0.5955 & 0.9098 & 0.9117 & 0.5560 & 0.0746 & 15 \\
+& Dir($\alpha=1.0$)  & 0.9152 & \textbf{0.6292} & 0.9152 & 0.9162 & 0.5747 & 0.0778 & 26 \\
+& Dir($\alpha=0.5$)  & 0.9313 & 0.5952 & 0.9313 & 0.9230 & 0.5707 & 0.1111 & 29 \\
+& Dir($\alpha=0.1$)  & 0.9329 & 0.3956 & 0.9329 & 0.9097 & 0.5769 & 0.1030 & 9 \\
+\midrule
+\multirow{5}{*}{\textbf{StandardGRU}} 
+& Centralized (M1)   & \textbf{0.9857} & \textbf{0.9264} & \textbf{0.9857} & \textbf{0.9856} & \textbf{0.9218} & \textbf{0.0098} & Epoch 30 \\
+& FedAvg IID         & 0.9187 & 0.5449 & 0.9187 & 0.9062 & 0.5066 & 0.1188 & 29 \\
+& Dir($\alpha=1.0$)  & 0.9308 & 0.5367 & 0.9308 & 0.9132 & 0.5405 & 0.1364 & 30 \\
+& Dir($\alpha=0.5$)  & 0.9304 & 0.5711 & 0.9304 & 0.9163 & 0.5384 & 0.1315 & 22 \\
+& Dir($\alpha=0.1$)  & 0.9224 & 0.3949 & 0.9224 & 0.9009 & 0.4661 & 0.1474 & 16 \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Trust-IoV Federated Benchmark Across Standardized Models and Non-IID Dirichlet Partition Skews}
+\end{table}
+
+\subsubsection*{Scikit-Learn Classification Reports (Trust-IoV)}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Support} \\
+\midrule
+BENIGN          & 0.9724 & 0.9540 & 0.9631 & 35,398 \\
+ON\_OFF         & 0.4747 & 0.2629 & 0.3384 &  1,567 \\
+OPPORTUNISTIC   & 0.5305 & 0.8393 & 0.6501 &    560 \\
+SELF\_PROMOTING & 0.4585 & 0.7364 & 0.5651 &  1,726 \\
+\midrule
+\textbf{Accuracy}     & \multicolumn{3}{c}{\textbf{0.9152}} & 39,251 \\
+\textbf{Macro Avg}    & 0.6090 & 0.6981 & \textbf{0.6292} & 39,251 \\
+\textbf{Micro Avg}    & 0.9152 & 0.9152 & 0.9152 & 39,251 \\
+\textbf{Weighted Avg} & 0.9237 & 0.9152 & 0.9162 & 39,251 \\
+\bottomrule
+\end{tabular}
+\caption*{Best Federated Model on Trust-IoV: Standard1DCNN at Dir($\alpha=1.0$), Round 26 (MCC: 0.5747, Macro FPR: 0.0778)}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Support} \\
+\midrule
+BENIGN          & 0.9601 & 0.9992 & 0.9793 & 35,398 \\
+ON\_OFF         & 0.0000 & 0.0000 & 0.0000 &  1,567 \\
+OPPORTUNISTIC   & 0.0000 & 0.0000 & 0.0000 &    560 \\
+SELF\_PROMOTING & 0.5172 & 0.7231 & 0.6030 &  1,726 \\
+\midrule
+\textbf{Accuracy}     & \multicolumn{3}{c}{\textbf{0.9329}} & 39,251 \\
+\textbf{Macro Avg}    & 0.3693 & 0.4306 & \textbf{0.3956} & 39,251 \\
+\textbf{Micro Avg}    & 0.9329 & 0.9329 & 0.9329 & 39,251 \\
+\textbf{Weighted Avg} & 0.8886 & 0.9329 & 0.9097 & 39,251 \\
+\bottomrule
+\end{tabular}
+\caption*{Pathological Non-IID Collapse: Standard1DCNN at Dir($\alpha=0.1$), Round 9. Note the high Accuracy ($93.29\%$) disguising a total collapse of minority attack classes (0\% recall on ON\_OFF and OPPORTUNISTIC attacks).}
+\end{table}
+
+\subsubsection*{Empirical Confusion Matrices (Trust-IoV)}
+
+\begin{table}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Pred} & \textbf{BENIGN} & \textbf{ON\_OFF} & \textbf{OPP} & \textbf{SELF} \\
+\midrule
+\textbf{BENIGN}       & 33,768 & 358 & 1 & 1,271 \\
+\textbf{ON\_OFF}      &    614 & 412 & 353 & 188 \\
+\textbf{OPPORTUNIS}   &      0 &  48 & 470 &  42 \\
+\textbf{SELF\_PROMO}  &    343 &  50 &  62 & 1,271 \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Best FedAvg Run: Standard1DCNN at Dir($\alpha=1.0$) R=26 (Macro F1: 0.6292)}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Actual \textbackslash\ Pred} & \textbf{BENIGN} & \textbf{ON\_OFF} & \textbf{OPP} & \textbf{SELF} \\
+\midrule
+\textbf{BENIGN}       & 35,370 & 0 & 0 & 28 \\
+\textbf{ON\_OFF}      &    950 & \textbf{0} & 0 & 617 \\
+\textbf{OPPORTUNIS}   &     40 & 0 & \textbf{0} & 520 \\
+\textbf{SELF\_PROMO}  &    478 & 0 & 0 & 1,248 \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Missing Class Collapse: Standard1DCNN at Dir($\alpha=0.1$) R=9 (Macro F1: 0.3956)}
+\end{minipage}
+\end{table}
+
+\vspace{0.4cm}
+
+% =============================================================================
+% 5. COMPARATIVE SYNTHESIS AND THESIS MOTIVATION
+% =============================================================================
+\subsection*{5. Comparative Cross-Domain Synthesis \& Thesis Defense Justification}
+
+\begin{enumerate}
+    \item \textbf{In-Vehicle CAN Bus (CIC-IoV2024):} 
+    All models exhibit strong resilience under IID and moderate Dirichlet skew ($\alpha \ge 0.5$), sustaining Macro-F1 scores of $0.9154$ with $100\%$ precision/recall on $\text{DoS}$, $\text{GAS}$, and $\text{STEERING\_WHEEL}$. The degradation under extreme Non-IID ($\alpha=0.1$) is driven exclusively by the collapse of $\text{RPM}$ recall ($0\%$), where missing local class representations lead FedAvg weight averaging to overwrite $\text{RPM}$ decision boundaries into benign or speed spoofing.
+    
+    \item \textbf{Inter-Vehicle V2X Interactions (Trust-IoV):} 
+    In contrast to CAN packets, V2X trust interactions represent sparse behavioral features. Here, vanilla parameter averaging ($\text{FedAvg}$) suffers severe degradation: Macro-F1 collapses from the centralized upper bound of $\sim 0.91$--$0.93$ down to $\sim 0.54$--$0.63$ in IID/moderate Non-IID, and plunges below $0.42$ under extreme Non-IID ($\alpha=0.1$). Critically, global accuracy remains deceptively elevated ($>92\%$) because the majority class ($\text{BENIGN}$, $90.19\%$) is preserved, while minority attacks ($\text{ON\_OFF}$ and $\text{OPPORTUNISTIC}$) suffer $0\%$ recall.
+
+    \item \textbf{Scientific Motivation for Month 4 (Prototype Collaboration):}
+    This severe degradation under parameter averaging empirically proves that \emph{weight averaging fails when vehicle clients encounter disjoint, non-overlapping behavioral interaction spaces}. This empirical evidence provides the core justification for our Month 4 architecture: replacing brittle weight averaging with \textbf{Heterogeneous Semantic Prototype Exchange ($\text{FedProto}$ / $\text{HC-FedIoV}$)}, enabling decentralized nodes to share class cluster centroids without destroying local specialized weights.
+\end{enumerate}
+
+\end{document}

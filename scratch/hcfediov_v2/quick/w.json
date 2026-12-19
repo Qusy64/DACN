@@ -1,0 +1,79 @@
+{
+ "args": {
+  "method": "fednh",
+  "overrides": "{}",
+  "dataset": "trustiov",
+  "clients": 100,
+  "alpha": "0.01",
+  "model": "StandardMLP",
+  "mode": "val",
+  "seed": 42,
+  "rounds": 1,
+  "max_train": 64,
+  "eval_stride": 20,
+  "threads": 2,
+  "out": "quick/w.json"
+ },
+ "config": {
+  "group_avg": true,
+  "anchors": true,
+  "cb": false,
+  "replay": false,
+  "kd": false,
+  "drift": false,
+  "fedrs": 1.0,
+  "scale": 30.0,
+  "rho": 0.9,
+  "lr": 0.01,
+  "momentum": 0.9,
+  "weight_decay": 1e-05,
+  "lr_decay": 0.99,
+  "clip": 10.0,
+  "lambda_replay": 1.0,
+  "lambda_kd": 1.0,
+  "memory": 200,
+  "normalize_prototypes": false,
+  "eval_private": "final"
+ },
+ "classes": [
+  "BENIGN",
+  "ON_OFF",
+  "OPPORTUNISTIC",
+  "SELF_PROMOTING"
+ ],
+ "eval_windows": 780,
+ "train_windows": 5497,
+ "history": [
+  {
+   "round": 1,
+   "train_loss": 2.9577029752731323,
+   "global": {
+    "macro_f1": 0.11885681763105055,
+    "accuracy": 0.04615384615384615,
+    "per_class_recall": {
+     "BENIGN": 0.004310344827586207,
+     "ON_OFF": 0.032258064516129024,
+     "OPPORTUNISTIC": 0.5882352941176469,
+     "SELF_PROMOTING": 0.6111111111111112
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.1188568176310506
+   },
+   "private": {
+    "macro_f1": 0.11457405114016525,
+    "accuracy": 0.04843589743589742,
+    "per_class_recall": {
+     "BENIGN": 0.008793103448275863,
+     "ON_OFF": 0.02935483870967742,
+     "OPPORTUNISTIC": 0.5511764705882353,
+     "SELF_PROMOTING": 0.5938888888888889
+    }
+   },
+   "by_group_private": {
+    "StandardMLP": 0.11457405114016525
+   }
+  }
+ ],
+ "elapsed_s": 2.040011167526245
+}

@@ -1,0 +1,94 @@
+{
+  "classifier": "DAGSNet",
+  "configuration_id": "dagsnet_compact_native16_v2",
+  "source_doi": "10.1038/s41598-025-94445-9",
+  "author_code_recovered": false,
+  "input": "B1WF_native_numeric_no_resize_or_scale_change",
+  "branch_order": [
+    "DenseNet_style",
+    "GoogLeNet_style",
+    "AlexNet_style",
+    "SqueezeNet_style"
+  ],
+  "dense": {
+    "stem": 16,
+    "growth": 8,
+    "blocks": [
+      2,
+      2,
+      2
+    ],
+    "bottleneck": 32,
+    "compression": 0.5
+  },
+  "inception": {
+    "stem": [
+      16,
+      24
+    ],
+    "modules": 3,
+    "kernels": [
+      1,
+      3,
+      5
+    ],
+    "pool_path": true
+  },
+  "alex": {
+    "channels": [
+      16,
+      24,
+      32,
+      32,
+      32
+    ],
+    "kernels": [
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "pool_after": [
+      1,
+      2,
+      5
+    ]
+  },
+  "squeeze": {
+    "stem": 16,
+    "fire_modules": 8,
+    "final_channels": 32,
+    "global_average_pool": true
+  },
+  "attention": "per_branch_squeeze_excitation_ratio8_min_hidden4",
+  "fusion": "flatten_four_branch_maps_then_concatenate",
+  "raw_feature_dim_for_canonical_inputs": 864,
+  "latent_dim": 128,
+  "projection": "Linear128_ReLU_Dropout0.2",
+  "head": "Linear128toC_logits_predict_proba_softmax",
+  "pruning": {
+    "fraction": 0.1,
+    "kind": "layerwise_unstructured_magnitude",
+    "schedule": "effective_mask_each_forward",
+    "master_parameters_retained": true
+  },
+  "quantization": {
+    "bits": 8,
+    "kind": "symmetric_per_output_weight_only_Conv_and_Linear",
+    "training": "straight_through_quantize_dequantize",
+    "compute": "FP32_dense",
+    "packed_export": "actual_int8_weights_float32_scales",
+    "BN_bias_activations": "FP32"
+  },
+  "pretrained_weights": false,
+  "initialization": "Conv_Kaiming_normal_BN1_bias0_Linear_defaults",
+  "training": "existing_FedCD_losses_and_Adam_lr0.001_user_batch64",
+  "excluded_full_pipeline": [
+    "CMSO",
+    "DWT",
+    "ViT",
+    "GAT",
+    "cryptography"
+  ]
+}

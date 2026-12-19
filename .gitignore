@@ -1,0 +1,98 @@
+# Allowlist: ignore everything, then track only the listed paths.
+# Datasets and partition maps are distributed separately (make_data_package.py).
+*
+!*/
+
+# Root files
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/ONBOARDING.md
+!/AGENTS.md
+!/CLAUDE.md
+!/GEMINI.md
+!/EXPERIMENT_PLAN.md
+!/CONTEXT_HANDOFF.md
+!/HANDOFF_2026-12-02.md
+!/HCFEDIOV_IMPROVEMENT_HANDOFF.md
+!/TRUST_IOV_HANDOFF_2026-12-18.md
+!/Huong_dan_10_thang_Federated_Continual_IoV_IDS.docx
+!/compile_notebook.py
+!/export_excel.py
+!/export_federated_excel_reports.py
+!/export_reports.py
+!/make_data_package.py
+!/FL_IoV_Benchmark.ipynb
+!/l-u-dataset-chia-client.ipynb
+!/Paper/README.md
+
+# Source, documents and results
+!/skills/**
+!/docs/**
+!/centralized_train_src/**
+!/federated_train_src/**
+!/hpc/**
+!/reports/**
+!/workstation/HCFedIoV_V4Gen_3seeds/**
+!/scratch/hcfediov_v2/**
+!/HPC_Backups/**/*.xlsx
+
+# Partition provenance and audits (the maps themselves are in the data package)
+!/Data_Clients/*.py
+!/Data_Clients/*.xlsx
+!/Data_Clients/*.csv
+!/Data_Clients/results/*.py
+!/Data_Clients/federated_partitions/provenance/**
+!/Data_Clients/federated_partitions/**/audit_*.csv
+!/Data_Clients/federated_partitions/**/*.png
+!/Data_Clients/processed/split_manifest.json
+
+# Never track (these rules come last and win)
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+outputs/
+*.pt
+*.pth
+*.ckpt
+*.log
+*.zip
+*.tar
+*.tar.*
+*.xz
+private.env*
+*.ovpn
+.env
+kaggle.json
+id_rsa*
+id_ed25519*
+*.pem
+*.key
+settings.local.json
+last_user_prompt.txt
+
+# Data: distributed in the separate data package
+/workstation/HCFedIoV_V4Gen_3seeds/data/
+/federated_train_src/kaggle_fedcd_trust/data/
+
+# Campaigns in progress (state files hold other members' account names)
+/HPC_Backups/V4Gen_*/
+/HPC_Backups/*_claims/
+
+# Large or private folders, not traversed
+/.venv*/
+/.agents/
+/.claude/
+/Dataset_original/
+/Data uploaded to Kaggle/
+/kaggle_upload/
+/onboarding_package/
+/tmp/
+/workstation/releases/
+
+# Reserved device names on Windows cannot be read or indexed
+aux.*
+con.*
+prn.*
+nul.*
+/scratch/kaggle-skills/

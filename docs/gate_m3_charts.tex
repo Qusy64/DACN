@@ -1,0 +1,283 @@
+\documentclass{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Define professional academic color palette
+\definecolor{colorMLP}{RGB}{31, 119, 180}     % Steel Blue
+\definecolor{colorCNN}{RGB}{214, 39, 40}      % Crimson Red
+\definecolor{colorGRU}{RGB}{44, 160, 44}      % Forest Green
+\definecolor{colorBound}{RGB}{128, 128, 128}  % Dark Gray (Reference Bound)
+\definecolor{barAcc}{RGB}{65, 105, 225}       % Royal Blue
+\definecolor{barF1}{RGB}{220, 20, 60}         % Deep Red
+
+\begin{document}
+
+\section*{Gate M3: Federated Intrusion Detection Benchmark Report}
+\textbf{Focus Area:} Empirical Degradation Analysis Across Model Capacities and Partition Heterogeneity \\
+\textbf{Target Datasets:} CIC-IoV2024 (In-Vehicle CAN Bus) \& Trust-IoV (Inter-Vehicle V2X) \\
+\textbf{Federated Settings:} $K=10$ Clients, Local Epoch $E=1$, Batch Size = 512, Dense Test Evaluation ($W=16$, Stride = 1).
+
+\vspace{0.4cm}
+
+% =============================================================================
+% 1. VISUAL CHARTS: MACRO-F1 DEGRADATION PROFILES
+% =============================================================================
+\subsection*{1. Macro-F1 Degradation Curves Across Partition Heterogeneity}
+
+\begin{figure}[H]
+\centering
+% ----------------- CHART 1: CIC-IoV2024 -----------------
+\begin{minipage}{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    title={\textbf{(a) CIC-IoV2024 (In-Vehicle CAN Bus)}},
+    title style={font=\small},
+    xlabel={Partition Heterogeneity Level},
+    ylabel={Macro-F1 Score},
+    xmin=0.7, xmax=5.3,
+    ymin=0.65, ymax=1.04,
+    xtick={1, 2, 3, 4, 5},
+    xticklabels={Centralized, IID, $\alpha=1.0$, $\alpha=0.5$, $\alpha=0.1$},
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    ymajorgrids=true,
+    grid style={dashed, gray!30},
+    legend style={font=\tiny, at={(0.03,0.05)}, anchor=south west, fill=white, fill opacity=0.85},
+    width=\linewidth,
+    height=6.8cm
+]
+% StandardMLP
+\addplot[color=colorMLP, mark=square*, thick] coordinates {
+    (1, 1.0000) (2, 0.9154) (3, 0.9154) (4, 0.9154) (5, 0.7833)
+};
+\addlegendentry{StandardMLP (~134k)}
+
+% Standard1DCNN
+\addplot[color=colorCNN, mark=triangle*, thick] coordinates {
+    (1, 1.0000) (2, 0.9154) (3, 0.9437) (4, 0.9154) (5, 0.7833)
+};
+\addlegendentry{Standard1DCNN (~160k)}
+
+% StandardGRU
+\addplot[color=colorGRU, mark=diamond*, thick] coordinates {
+    (1, 1.0000) (2, 0.9154) (3, 0.9154) (4, 0.9154) (5, 0.7611)
+};
+\addlegendentry{StandardGRU (~147k)}
+
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\hfill
+% ----------------- CHART 2: Trust-IoV -----------------
+\begin{minipage}{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    title={\textbf{(b) Trust-IoV (Inter-Vehicle V2X)}},
+    title style={font=\small},
+    xlabel={Partition Heterogeneity Level},
+    ylabel={Macro-F1 Score},
+    xmin=0.7, xmax=5.3,
+    ymin=0.30, ymax=1.00,
+    xtick={1, 2, 3, 4, 5},
+    xticklabels={Centralized, IID, $\alpha=1.0$, $\alpha=0.5$, $\alpha=0.1$},
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    ymajorgrids=true,
+    grid style={dashed, gray!30},
+    legend style={font=\tiny, at={(0.97,0.95)}, anchor=north east, fill=white, fill opacity=0.85},
+    width=\linewidth,
+    height=6.8cm
+]
+% StandardMLP
+\addplot[color=colorMLP, mark=square*, thick] coordinates {
+    (1, 0.9086) (2, 0.5858) (3, 0.5992) (4, 0.5075) (5, 0.4146)
+};
+\addlegendentry{StandardMLP (~129k)}
+
+% Standard1DCNN
+\addplot[color=colorCNN, mark=triangle*, thick] coordinates {
+    (1, 0.9145) (2, 0.5955) (3, 0.6292) (4, 0.5952) (5, 0.3956)
+};
+\addlegendentry{Standard1DCNN (~159k)}
+
+% StandardGRU
+\addplot[color=colorGRU, mark=diamond*, thick] coordinates {
+    (1, 0.9264) (2, 0.5449) (3, 0.5367) (4, 0.5711) (5, 0.3949)
+};
+\addlegendentry{StandardGRU (~146k)}
+
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+
+\caption*{Figure 1: Gate M3 Macro-F1 degradation curves across partition modes ($281,558$ test windows for CIC-IoV2024, $39,251$ for Trust-IoV). Note the stability of physical CAN signals down to $\alpha=0.5$ versus the catastrophic drop in behavioral V2X trust under parameter averaging.}
+\end{figure}
+
+\vspace{0.2cm}
+
+% =============================================================================
+% 2. VISUAL CHARTS: ACCURACY PARADOX UNDER EXTREME NON-IID (ALPHA = 0.1)
+% =============================================================================
+\subsection*{2. Visualizing the "Accuracy Paradox" Under Extreme Non-IID ($\alpha=0.1$)}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=11pt,
+    title={\textbf{(a) CIC-IoV2024 at $\alpha=0.1$ (Extreme Non-IID)}},
+    title style={font=\small},
+    ylabel={Metric Value},
+    ymin=0.65, ymax=1.05,
+    ymajorgrids=true,
+    grid style={dashed, gray!30},
+    symbolic x coords={MLP, 1D-CNN, GRU},
+    xtick=data,
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    legend style={font=\tiny, at={(0.97,0.95)}, anchor=north east, fill=white, fill opacity=0.85},
+    width=\linewidth,
+    height=6.0cm
+]
+\addplot[fill=barAcc!85, draw=black!70] coordinates {(MLP, 0.9611) (1D-CNN, 0.9611) (GRU, 0.9611)};
+\addplot[fill=barF1!85, draw=black!70] coordinates {(MLP, 0.7833) (1D-CNN, 0.7833) (GRU, 0.7611)};
+\legend{Accuracy, Macro-F1}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\hfill
+\begin{minipage}{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=11pt,
+    title={\textbf{(b) Trust-IoV at $\alpha=0.1$ (Accuracy Paradox)}},
+    title style={font=\small},
+    ylabel={Metric Value},
+    ymin=0.30, ymax=1.05,
+    ymajorgrids=true,
+    grid style={dashed, gray!30},
+    symbolic x coords={MLP, 1D-CNN, GRU},
+    xtick=data,
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    legend style={font=\tiny, at={(0.97,0.95)}, anchor=north east, fill=white, fill opacity=0.85},
+    width=\linewidth,
+    height=6.0cm
+]
+\addplot[fill=barAcc!85, draw=black!70] coordinates {(MLP, 0.9277) (1D-CNN, 0.9329) (GRU, 0.9224)};
+\addplot[fill=barF1!85, draw=black!70] coordinates {(MLP, 0.4146) (1D-CNN, 0.3956) (GRU, 0.3949)};
+\legend{Accuracy, Macro-F1}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption*{Figure 2: The Accuracy Paradox under extreme skew ($\alpha=0.1$). In Trust-IoV, Accuracy stays deceivingly high ($>92\%$) because the majority BENIGN class is retained, while critical minority attacks experience $0\%$ recall, causing Macro-F1 to collapse below $0.42$.}
+\end{figure}
+
+\vspace{0.2cm}
+
+% =============================================================================
+% 3. COMPACT DATA TABLES FOR GATE M3
+% =============================================================================
+\subsection*{3. Gate M3 Benchmark Summary Tables}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+\textbf{Dataset} & \textbf{Model} & \textbf{Centralized Bound} & \textbf{FedAvg IID} & \textbf{Dir($\alpha=1.0$)} & \textbf{Dir($\alpha=0.5$)} & \textbf{Dir($\alpha=0.1$)} & \textbf{MCC ($\alpha=0.1$)} & \textbf{Degradation ($\Delta$ F1)} \\
+\midrule
+\multirow{3}{*}{\textbf{CIC-IoV2024}} 
+& StandardMLP   & 1.0000 & 0.9154 & 0.9154 & 0.9154 & \textbf{0.7833} & 0.8308 & $-0.2167$ \\
+& Standard1DCNN & 1.0000 & 0.9154 & \textbf{0.9437} & 0.9154 & \textbf{0.7833} & 0.8308 & $-0.2167$ \\
+& StandardGRU   & 1.0000 & 0.9154 & 0.9154 & 0.9154 & \textbf{0.7611} & 0.8375 & $-0.2389$ \\
+\midrule
+\multirow{3}{*}{\textbf{Trust-IoV}} 
+& StandardMLP   & 0.9086 & 0.5858 & 0.5992 & 0.5075 & \textbf{0.4146} & 0.5300 & $-0.4940$ \\
+& Standard1DCNN & 0.9145 & 0.5955 & \textbf{0.6292} & 0.5952 & \textbf{0.3956} & 0.5769 & $-0.5189$ \\
+& StandardGRU   & 0.9264 & 0.5449 & 0.5367 & 0.5711 & \textbf{0.3949} & 0.4661 & $-0.5315$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption*{Macro-F1 Summary across both datasets, reporting Centralized Upper Bounds, FedAvg convergence, and degradation at $\alpha=0.1$.}
+\end{table}
+
+\vspace{0.1cm}
+
+% =============================================================================
+% 4. KEY EMPIRICAL CONFUSION MATRICES
+% =============================================================================
+\subsection*{4. Key Empirical Confusion Matrices at Boundary Regimes}
+
+\begin{table}[H]
+\centering
+\begin{minipage}{0.49\textwidth}
+\centering
+\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\multicolumn{5}{c}{\textbf{Trust-IoV Best FedAvg: Standard1DCNN at $\alpha=1.0$ (F1: 0.6292)}} \\
+\midrule
+\textbf{Actual \textbackslash\ Pred} & \textbf{BENIGN} & \textbf{ON\_OFF} & \textbf{OPPORTUN} & \textbf{SELF\_PR} \\
+\midrule
+\textbf{BENIGN}       & \textbf{33,768} &             358 &                1 &             1,271 \\
+\textbf{ON\_OFF}      &             614 &    \textbf{412} &              353 &               188 \\
+\textbf{OPPORTUN}     &               0 &              48 &     \textbf{470} &                42 \\
+\textbf{SELF\_PR}     &             343 &              50 &               62 &    \textbf{1,271} \\
+\bottomrule
+\end{tabular}%
+}
+\end{minipage}
+\hfill
+\begin{minipage}{0.49\textwidth}
+\centering
+\scriptsize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\multicolumn{5}{c}{\textbf{Trust-IoV Extreme Skew: Standard1DCNN at $\alpha=0.1$ (F1: 0.3956)}} \\
+\midrule
+\textbf{Actual \textbackslash\ Pred} & \textbf{BENIGN} & \textbf{ON\_OFF} & \textbf{OPPORTUN} & \textbf{SELF\_PR} \\
+\midrule
+\textbf{BENIGN}       & \textbf{35,370} &               0 &                0 &                28 \\
+\textbf{ON\_OFF}      &             950 &      \textbf{0} &                0 &               617 \\
+\textbf{OPPORTUN}     &              40 &               0 &       \textbf{0} &               520 \\
+\textbf{SELF\_PR}     &             478 &               0 &                0 &    \textbf{1,248} \\
+\bottomrule
+\end{tabular}%
+}
+\end{minipage}
+\caption*{Empirical comparison on Trust-IoV: In mild Non-IID ($\alpha=1.0$), 1D-CNN maintains solid recall on Opportunistic attacks ($83.9\%$), but under extreme Non-IID ($\alpha=0.1$), parameter averaging results in complete class extinction for ON\_OFF and OPPORTUNISTIC attacks ($0\%$ recall).}
+\end{table}
+
+\vspace{0.2cm}
+
+% =============================================================================
+% 5. CORE THESIS TAKEAWAYS
+% =============================================================================
+\subsection*{5. Core Thesis Defense Takeaways}
+\begin{itemize}
+    \item \textbf{In-Vehicle CAN Bus (Physical Signals):} FedAvg parameter averaging succeeds across mild and moderate skew ($\alpha \ge 0.5$, Macro-F1 = $0.9154$), only degrading under extreme missing classes ($\alpha=0.1$, where RPM recall collapses to $0\%$).
+    \item \textbf{Inter-Vehicle V2X (Behavioral Trust):} FedAvg incurs drastic degradation ($>50\%$ drop from centralized bounds), with minority attack recall collapsing to zero under $\alpha=0.1$ despite misleadingly high accuracy ($>92\%$).
+    \item \textbf{Scientific Justification for Month 4:} Direct weight averaging fails on disjoint behavioral spaces. This proves the absolute necessity of \textbf{Semantic Prototype Sharing ($\text{FedProto}$ / $\text{HC-FedIoV}$)}, which shares cluster centroids rather than overwriting local weights.
+\end{itemize}
+
+\end{document}

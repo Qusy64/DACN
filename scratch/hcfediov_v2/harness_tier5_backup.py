@@ -1,0 +1,565 @@
+"""HC-FedIoV V2 research harness (laptop CPU, research only; not a workstation package).
+
+Methods
+- v1:     released HC-FedIoV V1, calling the unchanged V1 core (`train_client` etc.).
+          Scope: private client heads (headline); nearest-global-prototype diagnostic.
+- fednh:  re-implementation of the benchmark FedNH package (workstation/FedNH_seed*_all/src/fednh.py):
+          equal-client body averaging, frozen orthogonal normalized class head (scale 30),
+          normalized count-weighted prototype EMA (rho 0.9), SGD 0.01/0.9/wd1e-5/decay0.99, clip 10.
+- v2:     configurable candidate. Mechanisms (flags):
+          group_avg   equal-client body averaging within each architecture group
+          anchors     shared normalized class anchors for all architectures (FedNH head + EMA)
+          cb          V1 effective-number class-balanced CE
+          replay      V1 class-balanced local memory replay
+          kd          KL to the client's start-of-round model
+          drift       V1 drift controller (epochs/replay ratio from prototype drift)
+          fedrs       restricted softmax for locally absent classes (FedRS, Li & Zhan, KDD 2021)
+
+Data
+- Official partitions. Each client's windows are split in time: first 80% train, last 20%
+  validation, separated by a gap of ceil(window/stride) windows so no raw row is shared.
+- 'val' mode evaluates on the pooled client validation windows (training-derived).
+  'test' mode trains on all client windows and evaluates on the official held-out test set.
+- Optional caps: evenly spaced subsets of train windows per client; uniform-stride subsample
+  of the evaluation set (preserves the natural class distribution).
+
+Scopes
+- global:  for group_avg methods, each architecture group's aggregated model; a client's score is
+           its group model's score; fleet = mean over clients. Homogeneous fleets: one global model.
+- private: each client's own predictor after its local update (V1 headline scope).
+"""
+import argparse, copy, json, math, sys, time
+from pathlib import Path
+import numpy as np
+import torch
+from torch import nn
+from torch.nn import functional as F
+from torch.nn.modules.batchnorm import _BatchNorm
+from torch.utils.data import DataLoader, Subset, ConcatDataset
+
+from compress import ServerOptimizer, client_upload, ema_update, fp32_bytes, server_broadcast
+
+DACN = Path(__file__).resolve().parents[2]
+V1 = DACN / 'workstation' / 'HCFedIoV_seed42_all'
+sys.path.insert(0, str(V1))
+from src.backbones import build_model  # noqa: E402
+from src.benchmark import SlidingWindowDataset, metrics_from_confusion_matrix  # noqa: E402
+from src.hcfediov_benchmark import load_data  # noqa: E402
+import src.hcfediov as v1core  # noqa: E402
+
+ASSIGNMENT_MIXED = (['StandardMLP'] * 16 + ['Standard1DCNN'] * 16 + ['StandardGRU'] * 16 +
+                    ['LightweightBERT'] * 16 + ['EXLSTM'] * 16 + ['DAGSNet'] * 20)
+V1_SETTINGS = json.loads((V1 / 'hcfediov_settings.json').read_text())
+
+
+# ----------------------------------------------------------------------------- data
+def build_data(dataset, clients, alpha, mode, max_train, eval_stride, val_fraction=0.2):
+    prefix = 'ciciov2024' if dataset == 'ciciov' else 'trust_iov'
+    stride = 4 if dataset == 'ciciov' else 2
+    train, test, cols, target, enc, classes = load_data(
+        dataset, V1 / f'data/processed/{prefix}_train.csv', V1 / f'data/processed/{prefix}_test.csv')
+    maps = json.loads((V1 / f'data/federated_partitions/{dataset}/k{clients}/client_indices_dirichlet_alpha_{alpha}.json').read_text())
+    gap = math.ceil(16 / stride)
+    sources, vals = [], []
+    for cid in range(clients):
+        ds = SlidingWindowDataset(train.iloc[sorted(maps[str(cid)])].reset_index(drop=True), cols, target, 16, stride, enc)
+        n = len(ds)
+        if mode == 'val' and n >= 10:
+            cut = int(n * (1 - val_fraction))
+            tr, va = list(range(0, max(1, cut - gap))), list(range(cut, n))
+            vals.append(Subset(ds, va))
+        else:
+            tr = list(range(n))
+        if max_train and len(tr) > max_train:
+            tr = [tr[i] for i in np.linspace(0, len(tr) - 1, max_train, dtype=int)]
+        sources.append(Subset(ds, tr))
+    if mode == 'val':
+        pooled = ConcatDataset(vals)
+        idx = list(range(0, len(pooled), eval_stride))
+        evaluation = Subset(pooled, idx)
+    else:
+        full = SlidingWindowDataset(test, cols, target, 16, 1, enc)
+        evaluation = Subset(full, list(range(0, len(full), eval_stride)))
+    return sources, evaluation, len(cols), classes
+
+
+def labels_of(subset):
+    out = []
+    for i in range(len(subset)):
+        out.append(int(subset[i][1]))
+    return np.asarray(out, dtype=np.int64)
+
+
+# ----------------------------------------------------------------------------- models
+def features(model, x, normalize):
+    z = model.extract_features(x)
+    return F.normalize(z, dim=1) if normalize else z
+
+
+def logits_of(model, x, cfg, anchors):
+    if cfg['anchors']:
+        z = features(model, x, True)
+        if isinstance(anchors, tuple):   # server-calibrated inference head (W, b)
+            return cfg['scale'] * z @ anchors[0].T + anchors[1], z
+        return cfg['scale'] * z @ anchors.T, z
+    z = model.extract_features(x)
+    return model.head(z), z
+
+
+def orthogonal_anchors(classes, dim, seed):
+    g = torch.Generator().manual_seed(seed)
+    return nn.init.orthogonal_(torch.rand(classes, dim, generator=g))
+
+
+def average_states(states):
+    out = {}
+    for key in states[0]:
+        stacked = torch.stack([s[key].float() for s in states])
+        out[key] = stacked.mean(0).to(states[0][key].dtype)
+    return out
+
+
+# ----------------------------------------------------------------------------- evaluation
+@torch.no_grad()
+def eval_cm(model, batches, cfg, anchors, classes, proto=None):
+    model.eval()
+    size = len(classes)
+    cm = torch.zeros(size * size, dtype=torch.long)
+    pcm = torch.zeros(size * size, dtype=torch.long) if proto is not None else None
+    for x, y in batches:
+        logit, z = logits_of(model, x, cfg, anchors)
+        cm += torch.bincount(y * size + logit.argmax(1), minlength=size * size)
+        if proto is not None:
+            ids = torch.tensor(list(proto)); vec = torch.stack(list(proto.values()))
+            pcm += torch.bincount(y * size + ids[torch.cdist(z, vec).argmin(1)], minlength=size * size)
+    m = metrics_from_confusion_matrix(cm.view(size, size), classes)
+    p = metrics_from_confusion_matrix(pcm.view(size, size), classes) if proto is not None else None
+    return m, p
+
+
+@torch.no_grad()
+def eval_fused(model, aux, batches, cfg, anchors, classes, weight, aux_anchors=None):
+    """Average of two anchor-head logits (group/private model and fleet-wide auxiliary model)."""
+    model.eval(); aux.eval()
+    aux_anchors = anchors if aux_anchors is None else aux_anchors
+    size = len(classes)
+    cm = torch.zeros(size * size, dtype=torch.long)
+    for x, y in batches:
+        logit = (1 - weight) * logits_of(model, x, cfg, anchors)[0] + weight * logits_of(aux, x, cfg, aux_anchors)[0]
+        cm += torch.bincount(y * size + logit.argmax(1), minlength=size * size)
+    return metrics_from_confusion_matrix(cm.view(size, size), classes)
+
+
+def fleet(metrics):
+    return {'macro_f1': float(np.mean([m['macro_f1'] for m in metrics])),
+            'accuracy': float(np.mean([m['accuracy'] for m in metrics])),
+            'per_class_recall': {c: float(np.mean([m['per_class'][c]['recall'] for m in metrics])) for c in metrics[0]['per_class']}}
+
+
+# ----------------------------------------------------------------------------- local training (v2 / fednh)
+def local_train(model, loader, cfg, anchors, teacher, memory, weights, present, epochs, ratio, round_index, collect=None):
+    """collect: optional {'sums': {}, 'counts': {}}; when given, the last epoch accumulates per-class features of the
+    client's own (non-replay) samples from the training forward pass (train mode, pre-step weights), so no separate
+    prototype pass is needed."""
+    model.train()
+    lr = cfg['lr'] * cfg['lr_decay'] ** (round_index - 1)
+    params = [p for p in model.parameters() if p.requires_grad]
+    if cfg['opt'] == 'adam':
+        opt = torch.optim.Adam(params, lr=lr, weight_decay=cfg['weight_decay'])
+    else:
+        opt = torch.optim.SGD(params, lr=lr, momentum=cfg['momentum'], weight_decay=cfg['weight_decay'])
+    absent_scale = None
+    if cfg['fedrs'] < 1.0:
+        absent_scale = torch.full((anchors.shape[0] if anchors is not None else model.head.out_features,), cfg['fedrs'])
+        absent_scale[present] = 1.0
+    losses = []
+    for epoch in range(epochs):
+        for x, y in loader:
+            cur = len(y)
+            if memory is not None and ratio > 0:
+                pick = torch.randint(len(memory[1]), (max(1, round(ratio * cur)),))
+                x, y = torch.cat((x, memory[0][pick])), torch.cat((y, memory[1][pick]))
+            single = [m for m in model.modules() if isinstance(m, _BatchNorm)] if len(y) == 1 else []
+            for m in single: m.eval()
+            logit, z = logits_of(model, x, cfg, anchors)
+            for m in single: m.train()
+            if collect is not None and epoch == epochs - 1:
+                with torch.no_grad():
+                    zc = z[:cur].detach()  # logits_of: normalized with anchors, raw backbone features otherwise
+                    if cfg['normalize_prototypes'] and not cfg['anchors']:
+                        zc = F.normalize(zc, dim=1)
+                    for c in y[:cur].unique().tolist():
+                        sel = zc[y[:cur] == c]
+                        collect['sums'][c] = collect['sums'].get(c, 0) + sel.sum(0)
+                        collect['counts'][c] = collect['counts'].get(c, 0) + len(sel)
+            if absent_scale is not None:  # FedRS restricted softmax on locally absent classes
+                logit = logit * absent_scale
+            if cfg['cb']:
+                loss = (weights[y[:cur]] * F.cross_entropy(logit[:cur], y[:cur], reduction='none')).mean()
+            else:
+                loss = F.cross_entropy(logit[:cur], y[:cur])
+            if len(y) > cur:
+                loss = loss + cfg['lambda_replay'] * F.cross_entropy(logit[cur:], y[cur:])
+            if teacher is not None and cfg['kd']:
+                with torch.no_grad():
+                    t = logits_of(teacher, x, cfg, anchors)[0]
+                    if absent_scale is not None: t = t * absent_scale
+                loss = loss + cfg['lambda_kd'] * F.kl_div(F.log_softmax(logit, 1), F.log_softmax(t, 1), reduction='batchmean', log_target=True)
+            if not torch.isfinite(loss):
+                raise FloatingPointError('nonfinite loss')
+            opt.zero_grad(set_to_none=True); loss.backward()
+            if cfg['clip']: torch.nn.utils.clip_grad_norm_(params, cfg['clip'])
+            opt.step(); losses.append(float(loss.detach()))
+    return float(np.mean(losses)) if losses else 0.0
+
+
+@torch.no_grad()
+def client_prototypes(model, loader, cfg, stats=None):
+    """Eval-mode prototype pass. stats: optional dict filled with per-class feature statistics for server-side
+    classifier calibration: 'norm' (norm of the mean of normalized features) and 'var' (diagonal variance)."""
+    model.eval()
+    sums, counts, sq = {}, {}, {}
+    for x, y in loader:
+        z = features(model, x, cfg['anchors'] or cfg['normalize_prototypes'])
+        for c in y.unique().tolist():
+            sel = z[y == c]; sums[c] = sums.get(c, 0) + sel.sum(0); counts[c] = counts.get(c, 0) + len(sel)
+            if stats is not None:
+                sq[c] = sq.get(c, 0) + (sel * sel).sum(0)
+    if stats is not None:
+        for c in sums:
+            mean = sums[c] / counts[c]
+            stats.setdefault('norm', {})[c] = mean.norm()
+            stats.setdefault('var', {})[c] = (sq[c] / counts[c] - mean * mean).clamp_min(0.0)
+    return finish_prototypes(sums, counts, cfg)
+
+
+def finish_prototypes(sums, counts, cfg):
+    protos = {c: sums[c] / counts[c] for c in sums}
+    if cfg['anchors'] or cfg['normalize_prototypes']:
+        protos = {c: F.normalize(v, dim=0) for c, v in protos.items()}
+    return protos, counts
+
+
+def train_and_prototypes(model, loader, ploader, cfg, *train_args, timer=None, stats=None):
+    """Local update plus class prototypes: a separate eval-mode pass (default) or collected during training.
+    timer: optional dict accumulating 'train_s' and 'proto_s'."""
+    if cfg['proto_in_train']:
+        if stats is not None:
+            raise ValueError('calibration statistics need the eval-mode prototype pass')
+        acc = {'sums': {}, 'counts': {}}
+        loss = local_train(model, loader, cfg, *train_args, collect=acc)
+        return loss, finish_prototypes(acc['sums'], acc['counts'], cfg)
+    t = time.perf_counter()
+    loss = local_train(model, loader, cfg, *train_args)
+    t1 = time.perf_counter()
+    out = client_prototypes(model, ploader, cfg, stats)
+    if timer is not None:
+        timer['train_s'] = timer.get('train_s', 0.0) + t1 - t
+        timer['proto_s'] = timer.get('proto_s', 0.0) + time.perf_counter() - t1
+    return loss, out
+
+
+def proto_subset_loader(source, labels, fraction, minimum, generator):
+    """Class-stratified random subset of a client's windows for the prototype pass. Per class c with n_c windows it
+    keeps max(ceil(fraction * n_c), min(n_c, minimum)) windows, so rare classes are kept whole."""
+    keep = []
+    for c in np.unique(labels):
+        idx = np.flatnonzero(labels == c)
+        k = max(math.ceil(fraction * len(idx)), min(len(idx), minimum))
+        keep.extend(idx[torch.randperm(len(idx), generator=generator)[:k].numpy()].tolist())
+    return DataLoader(Subset(source, sorted(keep)), batch_size=512)
+
+
+def calibrate_head(anchors, entries, cfg, generator, init=None, unit_norm=False):
+    """Server-side classifier calibration on virtual features (CCVR-style, Luo et al., NeurIPS 2021, with diagonal
+    covariance). entries: per client (protos, counts, stats) of one model family. For each class, virtual features are
+    drawn from the per-client Gaussian mixture N(norm * proto, diag(var)) weighted by the clients' class support, with
+    the same number per class, projected to the unit sphere, and a linear head (W initialised at the anchors, bias 0)
+    is fitted with cross-entropy on the scaled logits. Training never uses this head; it is the deployed classifier."""
+    C = anchors.shape[0]
+    xs, ys = [], []
+    for c in range(C):
+        rows = [(float(n[c]), p[c] * s['norm'][c], s['var'][c]) for p, n, s in entries if c in p and n[c] > 0]
+        if not rows:
+            continue
+        pick = torch.multinomial(torch.tensor([r[0] for r in rows]), cfg['calib_samples'], replacement=True, generator=generator)
+        mu = torch.stack([r[1] for r in rows])[pick]
+        sd = torch.stack([r[2] for r in rows]).sqrt()[pick]
+        xs.append(F.normalize(mu + sd * torch.randn(mu.shape, generator=generator), dim=1))
+        ys.append(torch.full((len(pick),), c, dtype=torch.long))
+    # init: previous round's calibrated head (W, b) of this family (warm start); None = start at the anchors.
+    W = (init[0] if init is not None else anchors).clone()
+    b = init[1].clone() if init is not None else torch.zeros(C)
+    if not xs:
+        return W, b
+    X, Y = torch.cat(xs), torch.cat(ys)
+    W.requires_grad_(True); b.requires_grad_(True)
+    opt = torch.optim.Adam([W, b], lr=cfg['calib_lr'])
+    with torch.enable_grad():
+        for _ in range(cfg['calib_steps']):
+            loss = F.cross_entropy(cfg['scale'] * X @ W.T + b, Y)
+            opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
+            if unit_norm:   # keep every class row on the unit sphere, like the anchors
+                with torch.no_grad():
+                    W.copy_(F.normalize(W, dim=1))
+    return W.detach(), b.detach()
+
+
+# ----------------------------------------------------------------------------- method configs
+BASE = dict(group_avg=False, anchors=False, cb=False, replay=False, kd=False, drift=False, fedrs=1.0,
+            scale=30.0, rho=0.9, lr=0.01, momentum=0.5, weight_decay=0.0, lr_decay=1.0, clip=0.0,
+            lambda_replay=1.0, lambda_kd=1.0, memory=200, normalize_prototypes=False, eval_private='final',
+            shared_aux=None, aux_weight=0.5,
+            opt='sgd', server_opt='avg', server_lr=1.0, server_momentum=0.9, server_tau=1e-3,
+            compress='none', topk=0.1, compress_warmup=1, cb_beta=None, compress_down='int8', ema=0.0,
+            aux_anchor=True, proto_in_train=False,
+            proto_fraction=1.0, proto_min=32,
+            calibrate=False, calib_samples=1000, calib_steps=100, calib_lr=1e-3, calib_variants=())
+FEDNH = dict(BASE, group_avg=True, anchors=True, momentum=0.9, weight_decay=1e-5, lr_decay=0.99, clip=10.0)
+V2_FULL = dict(FEDNH, cb=True, replay=True, kd=True, drift=True, fedrs=0.5)
+
+
+def resolve(name, overrides):
+    cfg = {'fednh': FEDNH, 'v2': V2_FULL, 'v1': dict(BASE)}[name].copy()
+    cfg.update(overrides)
+    return cfg
+
+
+# ----------------------------------------------------------------------------- simulation
+def run(args):
+    torch.manual_seed(args.seed); np.random.seed(args.seed)
+    cfg = resolve(args.method, json.loads(args.overrides))
+    sources, evaluation, nfeat, classes = build_data(args.dataset, args.clients, args.alpha, args.mode, args.max_train, args.eval_stride)
+    C = len(classes)
+    assignment = [args.model] * args.clients if args.model != 'mixed' else ASSIGNMENT_MIXED
+    if args.model == 'mixed' and args.clients != 100:
+        raise ValueError('mixed fleets use the K=100 assignment')
+    eval_batches = list(DataLoader(evaluation, batch_size=512))
+    loaders = [DataLoader(s, batch_size=64 if a == 'DAGSNet' else 512, shuffle=True) for s, a in zip(sources, assignment)]
+    ploaders = [DataLoader(s, batch_size=512) for s in sources]
+    rounds = args.rounds or (10 if args.dataset == 'ciciov' else 30)
+    labels = [labels_of(s) for s in sources]
+    groups = {a: [i for i, b in enumerate(assignment) if b == a] for a in dict.fromkeys(assignment)}
+    history = []
+    t0 = time.time()
+    if args.method == 'v1':
+        settings = dict(V1_SETTINGS)
+        config = {'hcfediov': settings['hcfediov'], 'lr': settings['lr'], 'momentum': settings['momentum']}
+        models = [build_model(a, 16, nfeat, C)[0] for a in assignment]
+        states = [v1core.initial_state(s, C, settings['hcfediov']['cb_beta']) for s in sources]
+        protos = {}
+        for r in range(1, rounds + 1):
+            uploads = []
+            for i, m in enumerate(models):
+                up, sup, _, _ = v1core.train_client(m, loaders[i], ploaders[i], states[i], protos, config, 'cpu')
+                states[i]['memory'] = v1core.refresh_memory(labels[i], settings['hcfediov']['memory_budget'])
+                states[i]['memory_tensors'] = v1core.memory_tensors(sources[i], states[i]['memory'])
+                states[i]['history'] = (states[i]['history'] + [up])[-2:]; states[i]['trained'] = True
+                uploads.append((up, sup))
+            protos = v1core.aggregate_prototypes(uploads)
+            head, diag = [], []
+            for m in models:
+                a, b = eval_cm(m, eval_batches, {'anchors': False}, None, classes, protos); head.append(a); diag.append(b)
+            history.append({'round': r, 'private': fleet(head), 'private_nearest_prototype': fleet(diag),
+                            'by_group_private': {g: float(np.mean([head[i]['macro_f1'] for i in ids])) for g, ids in groups.items()}})
+            print(f"r{r:2d} private={history[-1]['private']['macro_f1']:.4f} proto={history[-1]['private_nearest_prototype']['macro_f1']:.4f} ({time.time()-t0:.0f}s)", flush=True)
+    else:
+        anchors = orthogonal_anchors(C, 128, args.seed) if cfg['anchors'] else None
+        torch.manual_seed(args.seed)
+        init = {a: build_model(a, 16, nfeat, C)[0] for a in groups}   # one shared initialization per architecture
+        private = [copy.deepcopy(init[a]) for a in assignment]
+        group_state = {a: copy.deepcopy(init[a].state_dict()) for a in groups}
+        aux_init = None
+        if cfg['shared_aux']:
+            if not cfg['group_avg'] or not cfg['anchors']:
+                raise ValueError('shared_aux requires group averaging and shared anchors')
+            torch.manual_seed(args.seed + 7)
+            aux_init = build_model(cfg['shared_aux'], 16, nfeat, C)[0]
+            aux_state = copy.deepcopy(aux_init.state_dict())
+            aux_loaders = [DataLoader(s, batch_size=512, shuffle=True) for s in sources]
+        weights_all, present_all, memory, hist = [], [], [None] * args.clients, [[] for _ in range(args.clients)]
+        for lab in labels:
+            counts = np.bincount(lab, minlength=C)
+            weights_all.append(v1core.class_balanced_weights(counts, cfg['cb_beta'] or V1_SETTINGS['hcfediov']['cb_beta']))
+            present_all.append(torch.tensor(np.flatnonzero(counts)))
+        hc = V1_SETTINGS['hcfediov']
+        mode = cfg['compress']
+        residual, server_res = [{} for _ in range(args.clients)], {}
+        families = dict(init, **({'__aux__': aux_init} if aux_init is not None else {}))
+        server_opt = {a: ServerOptimizer(cfg['server_opt'], [n for n, _ in mdl.named_parameters()], cfg['server_lr'],
+                                         cfg['server_momentum'], tau=cfg['server_tau']) for a, mdl in families.items()}
+        deploy = {}
+        calib = cfg['calibrate']
+        if calib and not cfg['anchors']:
+            raise ValueError('calibration requires the shared anchor head')
+        full_counts = [{c: int(n) for c, n in enumerate(np.bincount(lab, minlength=C)) if n} for lab in labels]
+        calib_gen = torch.Generator().manual_seed(args.seed + 99991)
+        # Extra calibration variants evaluated on the same trained models (deployment-only heads):
+        # 'W' warm start from the variant's previous head, 'F' the same virtual-noise stream every round,
+        # 'N' unit-norm class rows. Each variant has its own generator so the default head is unchanged.
+        variant_gens = {v: torch.Generator().manual_seed(args.seed + 99991) for v in cfg['calib_variants']}
+        variant_heads = {v: {} for v in cfg['calib_variants']}
+        heads = {}
+        for r in range(1, rounds + 1):
+            new_states, uploads, losses, upload_bytes, client_s = {a: [] for a in groups}, [], [], [], []
+            timers, family_stats = [], {}
+            for i, a in enumerate(assignment):
+                started = time.perf_counter()
+                timer = {}
+                ploader = ploaders[i]
+                if cfg['proto_fraction'] < 1.0:
+                    g = torch.Generator().manual_seed(args.seed * 1_000_003 + r * 1009 + i)
+                    ploader = proto_subset_loader(sources[i], labels[i], cfg['proto_fraction'], cfg['proto_min'], g)
+                m = private[i]
+                if cfg['group_avg']:
+                    m.load_state_dict(group_state[a])
+                teacher = copy.deepcopy(m).eval() if (cfg['kd'] and r > 1) else None
+                level = 'medium'
+                if cfg['drift'] and len(hist[i]) == 2:
+                    level = v1core.drift_level(v1core.drift_score(hist[i][-1], hist[i][-2], {c: int(n) for c, n in enumerate(np.bincount(labels[i], minlength=C)) if n}), hc['tau_low'], hc['tau_high'])
+                epochs = hc['epochs_by_level'][level] if cfg['drift'] else 1
+                ratio = (hc['replay_ratio_by_level'][level] if cfg['drift'] else 0.5) if cfg['replay'] else 0.0
+                st = {} if calib else None
+                loss, (p, n) = train_and_prototypes(m, loaders[i], ploader, cfg, anchors, teacher,
+                                                    memory[i] if cfg['replay'] else None, weights_all[i],
+                                                    present_all[i], epochs, ratio, r, timer=timer, stats=st)
+                if cfg['proto_fraction'] < 1.0:
+                    n = {c: full_counts[i][c] for c in p}   # upload the true local support, not the subset size
+                losses.append(loss)
+                uploads.append((p, n)); hist[i] = (hist[i] + [p])[-2:]
+                sent = sum(v.numel() * 4 + 8 for v in p.values())
+                if calib:   # per class: diagonal variance (d floats) + norm of the unnormalized mean (1 float)
+                    family_stats.setdefault(a, []).append((p, n, st)); sent += sum(v.numel() * 4 + 4 for v in p.values())
+                if aux_init is not None:
+                    aux = copy.deepcopy(aux_init); aux.load_state_dict(aux_state)
+                    if cfg['aux_anchor']:   # V2: auxiliary prototypes also steer the shared anchors
+                        ast = {} if calib else None
+                        _, (ap, an) = train_and_prototypes(aux, aux_loaders[i], ploader, cfg, anchors, None, None,
+                                                           weights_all[i], present_all[i], 1, 0.0, r, timer=timer, stats=ast)
+                        if cfg['proto_fraction'] < 1.0:
+                            an = {c: full_counts[i][c] for c in ap}
+                        uploads.append((ap, an)); sent += sum(v.numel() * 4 + 8 for v in ap.values())
+                        if calib:
+                            family_stats.setdefault('__aux__', []).append((ap, an, ast)); sent += sum(v.numel() * 4 + 4 for v in ap.values())
+                    else:
+                        local_train(aux, aux_loaders[i], cfg, anchors, None, None, weights_all[i], present_all[i], 1, 0.0, r)
+                    t = time.perf_counter()
+                    state, size = client_upload({k: v.detach().clone() for k, v in aux.state_dict().items()}, aux_state,
+                                                residual[i].setdefault('__aux__', {}), mode, cfg['topk'], r > cfg['compress_warmup'])
+                    timer['compress_s'] = timer.get('compress_s', 0.0) + time.perf_counter() - t
+                    new_states.setdefault('__aux__', []).append(state); sent += size
+                if cfg['replay']:
+                    memory[i] = v1core.memory_tensors(sources[i], v1core.refresh_memory(labels[i], cfg['memory']))
+                if cfg['group_avg']:
+                    t = time.perf_counter()
+                    state, size = client_upload({k: v.detach().clone() for k, v in m.state_dict().items()}, group_state[a],
+                                                residual[i].setdefault(a, {}), mode, cfg['topk'], r > cfg['compress_warmup'])
+                    timer['compress_s'] = timer.get('compress_s', 0.0) + time.perf_counter() - t
+                    new_states[a].append(state); sent += size
+                upload_bytes.append(sent)
+                client_s.append(time.perf_counter() - started)
+                timers.append(timer)
+            server_started = time.perf_counter()
+            down = {}
+            if cfg['group_avg']:
+                for a in groups:
+                    target = server_opt[a].step(group_state[a], average_states(new_states[a]))
+                    group_state[a], down[a] = server_broadcast(group_state[a], target, server_res.setdefault(a, {}), mode,
+                                                               cfg['compress_down'], cfg['topk'], r > cfg['compress_warmup'])
+                    if cfg['ema']:
+                        deploy[a] = ema_update(deploy.get(a), group_state[a], cfg['ema'])
+            if aux_init is not None:
+                target = server_opt['__aux__'].step(aux_state, average_states(new_states['__aux__']))
+                aux_state, down['__aux__'] = server_broadcast(aux_state, target, server_res.setdefault('__aux__', {}), mode,
+                                                              cfg['compress_down'], cfg['topk'], r > cfg['compress_warmup'])
+                if cfg['ema']:
+                    deploy['__aux__'] = ema_update(deploy.get('__aux__'), aux_state, cfg['ema'])
+            anchor_bytes = C * 128 * 4 if cfg['anchors'] else 0
+            head_bytes = C * 128 * 4 + C * 4 if calib else 0   # calibrated W and b per model family
+            download_bytes = [down.get(a, 0) + down.get('__aux__', 0) + anchor_bytes
+                              + head_bytes * (1 + (aux_init is not None)) for a in assignment]
+            if cfg['anchors']:
+                avg = torch.zeros_like(anchors); tot = torch.zeros(C)
+                for p, n in uploads:
+                    for c, v in p.items(): avg[c] += v * n[c]; tot[c] += n[c]
+                ok = tot > 0
+                avg[ok] /= tot[ok, None]; avg = F.normalize(avg, dim=1)
+                anchors = F.normalize(cfg['rho'] * anchors + (1 - cfg['rho']) * avg, dim=1)
+            server_s = time.perf_counter() - server_started
+            calib_s = 0.0
+            if calib:
+                t = time.perf_counter()
+                heads = {fam: calibrate_head(anchors, entries, cfg, calib_gen) for fam, entries in family_stats.items()}
+                calib_s = time.perf_counter() - t
+            rec = {'round': r, 'train_loss': float(np.mean(losses)), 'upload_bytes_mean': float(np.mean(upload_bytes)),
+                   'download_bytes_mean': float(np.mean(download_bytes)), 'client_s_mean': float(np.mean(client_s)),
+                   'client_train_s_mean': float(np.mean([t.get('train_s', 0.0) for t in timers])),
+                   'client_proto_s_mean': float(np.mean([t.get('proto_s', 0.0) for t in timers])),
+                   'client_compress_s_mean': float(np.mean([t.get('compress_s', 0.0) for t in timers])),
+                   'server_s': server_s, 'server_calib_s': calib_s,
+                   'fp32_model_bytes_mean': float(np.mean([fp32_bytes(group_state[a]) + (fp32_bytes(aux_state) if aux_init is not None else 0)
+                                                           for a in assignment])) if cfg['group_avg'] else 0.0}
+            if cfg['group_avg']:
+                def scopes(gstates, astate, prefix='', hd=None):
+                    head = (lambda fam: hd.get(fam, anchors)) if hd is not None else (lambda fam: anchors)
+                    gm = {}
+                    for a in groups:
+                        probe = copy.deepcopy(init[a]); probe.load_state_dict(gstates[a])
+                        gm[a] = eval_cm(probe, eval_batches, cfg, head(a), classes)[0]
+                    if aux_init is not None:
+                        aux_probe = copy.deepcopy(aux_init); aux_probe.load_state_dict(astate)
+                        rec[prefix + 'aux_only'] = fleet([eval_cm(aux_probe, eval_batches, cfg, head('__aux__'), classes)[0]])
+                        rec[prefix + 'group_only'] = fleet([gm[a] for a in assignment])
+                        for a in groups:
+                            probe = copy.deepcopy(init[a]); probe.load_state_dict(gstates[a])
+                            gm[a] = eval_fused(probe, aux_probe, eval_batches, cfg, head(a), classes, cfg['aux_weight'],
+                                               head('__aux__'))
+                    rec[prefix + 'global'] = fleet([gm[a] for a in assignment])
+                    rec[prefix + 'by_group_global'] = {a: gm[a]['macro_f1'] for a in groups}
+                if cfg['ema']:
+                    # Headline: the deployed EMA model. Diagnostic: the raw latest global model.
+                    scopes({a: deploy[a] for a in groups}, deploy.get('__aux__'))
+                    scopes(group_state, aux_state if aux_init is not None else None, 'raw_')
+                else:
+                    scopes(group_state, aux_state if aux_init is not None else None)
+                if calib:   # same global models, server-calibrated heads (deployment-only)
+                    scopes(group_state, aux_state if aux_init is not None else None, 'cal_', heads)
+                    for v in cfg['calib_variants']:
+                        g = torch.Generator().manual_seed(args.seed + 99991) if 'F' in v else variant_gens[v]
+                        variant_heads[v] = {fam: calibrate_head(anchors, entries, cfg, g,
+                                                                init=variant_heads[v].get(fam) if 'W' in v else None,
+                                                                unit_norm='N' in v)
+                                            for fam, entries in family_stats.items()}
+                        scopes(group_state, aux_state if aux_init is not None else None, f'cal{v}_', variant_heads[v])
+            if cfg['eval_private'] == 'all' or (cfg['eval_private'] == 'final' and r == rounds) or not cfg['group_avg']:
+                pm = [eval_cm(private[i], eval_batches, cfg, anchors, classes)[0] for i in range(args.clients)]
+                rec['private'] = fleet(pm)
+                rec['by_group_private'] = {g: float(np.mean([pm[i]['macro_f1'] for i in ids])) for g, ids in groups.items()}
+            history.append(rec)
+            show = ' '.join(f"{k}={rec[k]['macro_f1']:.4f}" for k in ('global', 'cal_global', 'private') if k in rec)
+            print(f"r{r:2d} {show} loss={rec['train_loss']:.3f} up={rec['upload_bytes_mean']/1e6:.3f}MB "
+                  f"down={rec['download_bytes_mean']/1e6:.3f}MB ({time.time()-t0:.0f}s)", flush=True)
+    out = dict(args=vars(args), config=cfg, classes=classes, eval_windows=len(evaluation),
+               train_windows=int(sum(len(s) for s in sources)), history=history, elapsed_s=time.time() - t0)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(out, indent=1))
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser()
+    p.add_argument('--method', choices=['v1', 'fednh', 'v2'], required=True)
+    p.add_argument('--overrides', default='{}')
+    p.add_argument('--dataset', choices=['ciciov', 'trustiov'], required=True)
+    p.add_argument('--clients', type=int, default=100)
+    p.add_argument('--alpha', required=True)
+    p.add_argument('--model', required=True, help="backbone name or 'mixed'")
+    p.add_argument('--mode', choices=['val', 'test'], default='val')
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--rounds', type=int, default=0)
+    p.add_argument('--max_train', type=int, default=256)
+    p.add_argument('--eval_stride', type=int, default=10)
+    p.add_argument('--threads', type=int, default=2)
+    p.add_argument('--out', required=True)
+    a = p.parse_args()
+    torch.set_num_threads(a.threads)
+    run(a)

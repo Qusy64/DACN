@@ -1,0 +1,1102 @@
+{
+ "args": {
+  "method": "fednh",
+  "overrides": "{\"cb\": true, \"compress\": \"int8_topk\", \"compress_down\": \"int8_topk\", \"ema\": 0.0, \"shared_aux\": \"StandardMLP\", \"aux_weight\": 0.5, \"calibrate\": true, \"proto_fraction\": 0.25}",
+  "dataset": "ciciov",
+  "clients": 100,
+  "alpha": "0.1",
+  "model": "mixed",
+  "mode": "val",
+  "seed": 42,
+  "rounds": 0,
+  "max_train": 128,
+  "eval_stride": 20,
+  "threads": 1,
+  "out": "C:\\Users\\vanqu\\Hoc_tap\\DACN\\scratch\\hcfediov_v2\\tier4\\ciciov_k100_a0.1_mixed_PSC.json"
+ },
+ "config": {
+  "group_avg": true,
+  "anchors": true,
+  "cb": true,
+  "replay": false,
+  "kd": false,
+  "drift": false,
+  "fedrs": 1.0,
+  "scale": 30.0,
+  "rho": 0.9,
+  "lr": 0.01,
+  "momentum": 0.9,
+  "weight_decay": 1e-05,
+  "lr_decay": 0.99,
+  "clip": 10.0,
+  "lambda_replay": 1.0,
+  "lambda_kd": 1.0,
+  "memory": 200,
+  "normalize_prototypes": false,
+  "eval_private": "final",
+  "shared_aux": "StandardMLP",
+  "aux_weight": 0.5,
+  "opt": "sgd",
+  "server_opt": "avg",
+  "server_lr": 1.0,
+  "server_momentum": 0.9,
+  "server_tau": 0.001,
+  "compress": "int8_topk",
+  "topk": 0.1,
+  "compress_warmup": 1,
+  "cb_beta": null,
+  "compress_down": "int8_topk",
+  "ema": 0.0,
+  "aux_anchor": true,
+  "proto_in_train": false,
+  "proto_fraction": 0.25,
+  "proto_min": 32,
+  "calibrate": true,
+  "calib_samples": 1000,
+  "calib_steps": 100,
+  "calib_lr": 0.001
+ },
+ "classes": [
+  "BENIGN",
+  "DoS",
+  "GAS",
+  "RPM",
+  "SPEED",
+  "STEERING_WHEEL"
+ ],
+ "eval_windows": 2816,
+ "train_windows": 12718,
+ "history": [
+  {
+   "round": 1,
+   "train_loss": 1.581991901602596,
+   "upload_bytes_mean": 787398.48,
+   "download_bytes_mean": 791959.04,
+   "client_s_mean": 0.37214837500000497,
+   "client_train_s_mean": 0.3095706980000034,
+   "client_proto_s_mean": 0.036069079999997485,
+   "client_compress_s_mean": 0.014699797999996917,
+   "server_s": 3.54128819999994,
+   "server_calib_s": 2.751570900000047,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.11064430523432628,
+    "accuracy": 0.3309659090909091,
+    "per_class_recall": {
+     "BENIGN": 0.38021505376344084,
+     "DoS": 0.0,
+     "GAS": 0.0,
+     "RPM": 0.8135593220338984,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.09618088920173226,
+    "accuracy": 0.31184659090909095,
+    "per_class_recall": {
+     "BENIGN": 0.347647311827957,
+     "DoS": 0.16046647230320701,
+     "GAS": 0.08,
+     "RPM": 0.11186440677966104,
+     "SPEED": 0.08390243902439025,
+     "STEERING_WHEEL": 0.23999999999999994
+    }
+   },
+   "global": {
+    "macro_f1": 0.08960408957199377,
+    "accuracy": 0.3558948863636363,
+    "per_class_recall": {
+     "BENIGN": 0.4223827956989247,
+     "DoS": 0.00046647230320699706,
+     "GAS": 0.0,
+     "RPM": 0.30847457627118635,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.36000000000000015
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.13707034790490136,
+    "Standard1DCNN": 0.20174122412985232,
+    "StandardGRU": 0.00387081038786102,
+    "LightweightBERT": 0.0312508065319697,
+    "EXLSTM": 0.02809950699364346,
+    "DAGSNet": 0.1263942911013868
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.4265227731252146,
+    "accuracy": 0.8696732954545454,
+    "per_class_recall": {
+     "BENIGN": 0.8855913978494624,
+     "DoS": 0.9883381924198251,
+     "GAS": 0.5,
+     "RPM": 0.06779661016949153,
+     "SPEED": 0.5,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.500553386241826,
+    "accuracy": 0.922727272727273,
+    "per_class_recall": {
+     "BENIGN": 0.9487999999999999,
+     "DoS": 0.9889212827988338,
+     "GAS": 0.5,
+     "RPM": 0.3579661016949153,
+     "SPEED": 0.32829268292682934,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.5451817370609426,
+    "accuracy": 0.9317613636363637,
+    "per_class_recall": {
+     "BENIGN": 0.9616688172043013,
+     "DoS": 0.9871720116618071,
+     "GAS": 0.82,
+     "RPM": 0.06508474576271187,
+     "SPEED": 0.4741463414634148,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.53795422744796,
+    "Standard1DCNN": 0.5720878584871117,
+    "StandardGRU": 0.5326373113361045,
+    "LightweightBERT": 0.5971541809957062,
+    "EXLSTM": 0.5391795388174379,
+    "DAGSNet": 0.5026981916372569
+   }
+  },
+  {
+   "round": 2,
+   "train_loss": 1.257493478823453,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.7574221290000003,
+   "client_train_s_mean": 0.43632335799999966,
+   "client_proto_s_mean": 0.06136125900000252,
+   "client_compress_s_mean": 0.15579250700000216,
+   "server_s": 5.387077100000056,
+   "server_calib_s": 4.25116950000006,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.12352374561175251,
+    "accuracy": 0.3984375,
+    "per_class_recall": {
+     "BENIGN": 0.4675268817204301,
+     "DoS": 0.0,
+     "GAS": 0.0,
+     "RPM": 0.5932203389830508,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.08068398935724748,
+    "accuracy": 0.28653409090909093,
+    "per_class_recall": {
+     "BENIGN": 0.31958709677419356,
+     "DoS": 0.159533527696793,
+     "GAS": 0.1,
+     "RPM": 0.11525423728813557,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.424
+    }
+   },
+   "global": {
+    "macro_f1": 0.1083521133445751,
+    "accuracy": 0.36011363636363625,
+    "per_class_recall": {
+     "BENIGN": 0.4181333333333332,
+     "DoS": 0.03078717201166181,
+     "GAS": 0.0,
+     "RPM": 0.4983050847457627,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.392
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.12290206982261294,
+    "Standard1DCNN": 0.24443309883641404,
+    "StandardGRU": 0.018008934725055027,
+    "LightweightBERT": 0.0675000985533415,
+    "EXLSTM": 0.06077208525188942,
+    "DAGSNet": 0.130867536971425
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.4737687321513395,
+    "accuracy": 0.8792613636363636,
+    "per_class_recall": {
+     "BENIGN": 0.8843010752688172,
+     "DoS": 0.9854227405247813,
+     "GAS": 0.5,
+     "RPM": 0.559322033898305,
+     "SPEED": 0.524390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.5940656869939328,
+    "accuracy": 0.9283806818181817,
+    "per_class_recall": {
+     "BENIGN": 0.9475096774193547,
+     "DoS": 0.9875218658892129,
+     "GAS": 0.66,
+     "RPM": 0.44949152542372894,
+     "SPEED": 0.49512195121951225,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.629703060115912,
+    "accuracy": 0.9396874999999999,
+    "per_class_recall": {
+     "BENIGN": 0.960774193548387,
+     "DoS": 0.9853061224489791,
+     "GAS": 0.74,
+     "RPM": 0.4277966101694916,
+     "SPEED": 0.5204878048780488,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.6060758548172792,
+    "Standard1DCNN": 0.5970561203774731,
+    "StandardGRU": 0.5228149046065779,
+    "LightweightBERT": 0.6562208133140414,
+    "EXLSTM": 0.6740671505768124,
+    "DAGSNet": 0.7035274256258126
+   }
+  },
+  {
+   "round": 3,
+   "train_loss": 1.0928323864378036,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.761288950999999,
+   "client_train_s_mean": 0.5168673520000016,
+   "client_proto_s_mean": 0.0710853069999962,
+   "client_compress_s_mean": 0.1336147829999868,
+   "server_s": 2.001560599999948,
+   "server_calib_s": 4.221542600000021,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.2837546441935363,
+    "accuracy": 0.54296875,
+    "per_class_recall": {
+     "BENIGN": 0.4989247311827957,
+     "DoS": 0.9737609329446064,
+     "GAS": 0.0,
+     "RPM": 0.5932203389830508,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.06414861316182498,
+    "accuracy": 0.19955965909090906,
+    "per_class_recall": {
+     "BENIGN": 0.21028817204301073,
+     "DoS": 0.159533527696793,
+     "GAS": 0.0,
+     "RPM": 0.27186440677966106,
+     "SPEED": 0.003902439024390244,
+     "STEERING_WHEEL": 0.392
+    }
+   },
+   "global": {
+    "macro_f1": 0.13282631088398394,
+    "accuracy": 0.3768323863636364,
+    "per_class_recall": {
+     "BENIGN": 0.4178408602150537,
+     "DoS": 0.15860058309037903,
+     "GAS": 0.0,
+     "RPM": 0.5538983050847457,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.52
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.16108283844094043,
+    "Standard1DCNN": 0.2923970959737171,
+    "StandardGRU": 0.03895939694921614,
+    "LightweightBERT": 0.11167271011873313,
+    "EXLSTM": 0.060581806912296345,
+    "DAGSNet": 0.13237647570399716
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.4302342977110352,
+    "accuracy": 0.8817471590909091,
+    "per_class_recall": {
+     "BENIGN": 0.8989247311827957,
+     "DoS": 0.9854227405247813,
+     "GAS": 0.5,
+     "RPM": 0.1016949152542373,
+     "SPEED": 0.524390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.5856150457882918,
+    "accuracy": 0.9151704545454545,
+    "per_class_recall": {
+     "BENIGN": 0.9479569892473115,
+     "DoS": 0.8293877551020408,
+     "GAS": 0.58,
+     "RPM": 0.4935593220338984,
+     "SPEED": 0.6653658536585365,
+     "STEERING_WHEEL": 0.7599999999999997
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6371868637420555,
+    "accuracy": 0.9414914772727275,
+    "per_class_recall": {
+     "BENIGN": 0.9636129032258063,
+     "DoS": 0.9857725947521861,
+     "GAS": 0.92,
+     "RPM": 0.3898305084745762,
+     "SPEED": 0.5229268292682928,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.6163498017897727,
+    "Standard1DCNN": 0.6028268770605015,
+    "StandardGRU": 0.5081534305857988,
+    "LightweightBERT": 0.7010666049117292,
+    "EXLSTM": 0.7139023181464738,
+    "DAGSNet": 0.6720950927148563
+   }
+  },
+  {
+   "round": 4,
+   "train_loss": 1.0050908285100013,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.799964313000014,
+   "client_train_s_mean": 0.5104156220000005,
+   "client_proto_s_mean": 0.07600920399998813,
+   "client_compress_s_mean": 0.1407318469999973,
+   "server_s": 2.2251613999999336,
+   "server_calib_s": 4.075783699999874,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.2740408932607801,
+    "accuracy": 0.5443892045454546,
+    "per_class_recall": {
+     "BENIGN": 0.49806451612903224,
+     "DoS": 0.9883381924198251,
+     "GAS": 0.0,
+     "RPM": 0.5254237288135594,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.06902255927562934,
+    "accuracy": 0.20785511363636366,
+    "per_class_recall": {
+     "BENIGN": 0.21474408602150533,
+     "DoS": 0.1605830903790087,
+     "GAS": 0.0,
+     "RPM": 0.27525423728813564,
+     "SPEED": 0.15024390243902438,
+     "STEERING_WHEEL": 0.47999999999999987
+    }
+   },
+   "global": {
+    "macro_f1": 0.1587920016013267,
+    "accuracy": 0.4000710227272727,
+    "per_class_recall": {
+     "BENIGN": 0.419974193548387,
+     "DoS": 0.3580174927113703,
+     "GAS": 0.0,
+     "RPM": 0.41152542372881357,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.616
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.11024733780151735,
+    "Standard1DCNN": 0.1861060262813837,
+    "StandardGRU": 0.061520461988096804,
+    "LightweightBERT": 0.1536218207537677,
+    "EXLSTM": 0.055118470237158046,
+    "DAGSNet": 0.3406687143570944
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.4661826732288972,
+    "accuracy": 0.8977272727272727,
+    "per_class_recall": {
+     "BENIGN": 0.9182795698924732,
+     "DoS": 0.9883381924198251,
+     "GAS": 1.0,
+     "RPM": 0.06779661016949153,
+     "SPEED": 0.524390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.5428593541535778,
+    "accuracy": 0.9200568181818184,
+    "per_class_recall": {
+     "BENIGN": 0.9636301075268822,
+     "DoS": 0.819125364431487,
+     "GAS": 0.74,
+     "RPM": 0.36610169491525435,
+     "SPEED": 0.5195121951219512,
+     "STEERING_WHEEL": 0.7599999999999997
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6296319642782753,
+    "accuracy": 0.9473437500000002,
+    "per_class_recall": {
+     "BENIGN": 0.9751397849462368,
+     "DoS": 0.9853061224489791,
+     "GAS": 0.92,
+     "RPM": 0.21830508474576277,
+     "SPEED": 0.5224390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5818907557689094,
+    "Standard1DCNN": 0.6356161558530952,
+    "StandardGRU": 0.5739172456853004,
+    "LightweightBERT": 0.6110902515664115,
+    "EXLSTM": 0.7003058404233903,
+    "DAGSNet": 0.6659036219536916
+   }
+  },
+  {
+   "round": 5,
+   "train_loss": 0.937928488124162,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.6724067640000067,
+   "client_train_s_mean": 0.33914748800000555,
+   "client_proto_s_mean": 0.06295878799998945,
+   "client_compress_s_mean": 0.18103207500000734,
+   "server_s": 2.0422638000000006,
+   "server_calib_s": 2.365357599999925,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.22909568384429954,
+    "accuracy": 0.5216619318181818,
+    "per_class_recall": {
+     "BENIGN": 0.48301075268817206,
+     "DoS": 0.9883381924198251,
+     "GAS": 0.0,
+     "RPM": 0.03389830508474576,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.11095838859391448,
+    "accuracy": 0.2840482954545454,
+    "per_class_recall": {
+     "BENIGN": 0.29594838709677423,
+     "DoS": 0.23288629737609326,
+     "GAS": 0.08,
+     "RPM": 0.27525423728813564,
+     "SPEED": 0.16,
+     "STEERING_WHEEL": 0.47999999999999987
+    }
+   },
+   "global": {
+    "macro_f1": 0.18742070661896698,
+    "accuracy": 0.4371164772727272,
+    "per_class_recall": {
+     "BENIGN": 0.43162150537634403,
+     "DoS": 0.6005830903790087,
+     "GAS": 0.0,
+     "RPM": 0.3050847457627119,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 0.68
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.09999123972824094,
+    "Standard1DCNN": 0.12001999368620436,
+    "StandardGRU": 0.18950230804867607,
+    "LightweightBERT": 0.36319936392319213,
+    "EXLSTM": 0.05088655539254807,
+    "DAGSNet": 0.2782239644717454
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.5121093585740385,
+    "accuracy": 0.9034090909090909,
+    "per_class_recall": {
+     "BENIGN": 0.9255913978494623,
+     "DoS": 0.9883381924198251,
+     "GAS": 1.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.524390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.55123817950617,
+    "accuracy": 0.9145596590909087,
+    "per_class_recall": {
+     "BENIGN": 0.9567655913978496,
+     "DoS": 0.8263556851311953,
+     "GAS": 0.76,
+     "RPM": 0.23389830508474574,
+     "SPEED": 0.5897560975609757,
+     "STEERING_WHEEL": 0.7599999999999997
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6058668502661884,
+    "accuracy": 0.9448863636363637,
+    "per_class_recall": {
+     "BENIGN": 0.974262365591398,
+     "DoS": 0.9877551020408162,
+     "GAS": 0.92,
+     "RPM": 0.11932203389830509,
+     "SPEED": 0.5239024390243904,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5755815739238074,
+    "Standard1DCNN": 0.6379813962782707,
+    "StandardGRU": 0.598546622229417,
+    "LightweightBERT": 0.6086864397983358,
+    "EXLSTM": 0.5507393575196208,
+    "DAGSNet": 0.65210593953138
+   }
+  },
+  {
+   "round": 6,
+   "train_loss": 0.877386909360066,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.5976499669999953,
+   "client_train_s_mean": 0.30448684800000136,
+   "client_proto_s_mean": 0.04148332500003562,
+   "client_compress_s_mean": 0.1491847820000021,
+   "server_s": 1.1821302000000742,
+   "server_calib_s": 2.48300990000007,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.22752610090735528,
+    "accuracy": 0.5237926136363636,
+    "per_class_recall": {
+     "BENIGN": 0.4843010752688172,
+     "DoS": 0.9941690962099126,
+     "GAS": 0.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.1318061367045104,
+    "accuracy": 0.34835227272727276,
+    "per_class_recall": {
+     "BENIGN": 0.35795268817204295,
+     "DoS": 0.3565014577259476,
+     "GAS": 0.08,
+     "RPM": 0.18237288135593224,
+     "SPEED": 0.16,
+     "STEERING_WHEEL": 0.47999999999999987
+    }
+   },
+   "global": {
+    "macro_f1": 0.21127364998175263,
+    "accuracy": 0.4568039772727273,
+    "per_class_recall": {
+     "BENIGN": 0.45329892473118283,
+     "DoS": 0.6071137026239066,
+     "GAS": 0.08,
+     "RPM": 0.20610169491525426,
+     "SPEED": 0.10341463414634147,
+     "STEERING_WHEEL": 0.68
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.0908773765916623,
+    "Standard1DCNN": 0.07167318982387476,
+    "StandardGRU": 0.28743782595755263,
+    "LightweightBERT": 0.47183503667944077,
+    "EXLSTM": 0.046115736588477264,
+    "DAGSNet": 0.282016917395957
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.5036831599634272,
+    "accuracy": 0.9208096590909091,
+    "per_class_recall": {
+     "BENIGN": 0.9470967741935484,
+     "DoS": 0.9883381924198251,
+     "GAS": 1.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.5121951219512195,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.5620078281153266,
+    "accuracy": 0.9063920454545454,
+    "per_class_recall": {
+     "BENIGN": 0.9584860215053764,
+     "DoS": 0.7412244897959185,
+     "GAS": 0.84,
+     "RPM": 0.29355932203389834,
+     "SPEED": 0.5717073170731706,
+     "STEERING_WHEEL": 0.7599999999999997
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6345326549843698,
+    "accuracy": 0.9522585227272725,
+    "per_class_recall": {
+     "BENIGN": 0.9822795698924732,
+     "DoS": 0.9871720116618071,
+     "GAS": 1.0,
+     "RPM": 0.15457627118644068,
+     "SPEED": 0.5248780487804879,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5958346549745712,
+    "Standard1DCNN": 0.6403016778940697,
+    "StandardGRU": 0.5982317473259521,
+    "LightweightBERT": 0.7059972916705618,
+    "EXLSTM": 0.600964969031787,
+    "DAGSNet": 0.6595990022042966
+   }
+  },
+  {
+   "round": 7,
+   "train_loss": 0.8203543235361576,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.49059303199998566,
+   "client_train_s_mean": 0.3102175930000158,
+   "client_proto_s_mean": 0.040566331999996236,
+   "client_compress_s_mean": 0.09896335799998723,
+   "server_s": 0.8031373999999687,
+   "server_calib_s": 2.7313975999998092,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.2253948937509871,
+    "accuracy": 0.5205965909090909,
+    "per_class_recall": {
+     "BENIGN": 0.4804301075268817,
+     "DoS": 0.9941690962099126,
+     "GAS": 0.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.14459517492312737,
+    "accuracy": 0.4168323863636363,
+    "per_class_recall": {
+     "BENIGN": 0.44087741935483876,
+     "DoS": 0.3565014577259476,
+     "GAS": 0.08,
+     "RPM": 0.17966101694915257,
+     "SPEED": 0.16,
+     "STEERING_WHEEL": 0.52
+    }
+   },
+   "global": {
+    "macro_f1": 0.18824349925073947,
+    "accuracy": 0.47573863636363634,
+    "per_class_recall": {
+     "BENIGN": 0.48992688172043003,
+     "DoS": 0.5156851311953353,
+     "GAS": 0.08,
+     "RPM": 0.12203389830508474,
+     "SPEED": 0.15804878048780488,
+     "STEERING_WHEEL": 0.68
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.08537681622333365,
+    "Standard1DCNN": 0.05263459335624284,
+    "StandardGRU": 0.18095789564749176,
+    "LightweightBERT": 0.44828112597506736,
+    "EXLSTM": 0.04154369359351196,
+    "DAGSNet": 0.29418219641717924
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.5134144362579344,
+    "accuracy": 0.9215198863636364,
+    "per_class_recall": {
+     "BENIGN": 0.9475268817204301,
+     "DoS": 0.9912536443148688,
+     "GAS": 1.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.5121951219512195,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.6095202903716833,
+    "accuracy": 0.9150710227272725,
+    "per_class_recall": {
+     "BENIGN": 0.9601032258064515,
+     "DoS": 0.7903206997084544,
+     "GAS": 0.84,
+     "RPM": 0.2908474576271186,
+     "SPEED": 0.6156097560975611,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6269439991799808,
+    "accuracy": 0.9519034090909091,
+    "per_class_recall": {
+     "BENIGN": 0.9821419354838712,
+     "DoS": 0.9871720116618071,
+     "GAS": 1.0,
+     "RPM": 0.14372881355932204,
+     "SPEED": 0.524390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5870145371962708,
+    "Standard1DCNN": 0.6346269966197783,
+    "StandardGRU": 0.5944961830539615,
+    "LightweightBERT": 0.7028193106010224,
+    "EXLSTM": 0.5936371510977853,
+    "DAGSNet": 0.6446446530448496
+   }
+  },
+  {
+   "round": 8,
+   "train_loss": 0.7802940273564309,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.5521432269999945,
+   "client_train_s_mean": 0.3146669709999969,
+   "client_proto_s_mean": 0.044601016999995406,
+   "client_compress_s_mean": 0.11947938700000804,
+   "server_s": 0.6189948999999615,
+   "server_calib_s": 2.9423957999999857,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.22901382076834256,
+    "accuracy": 0.5340909090909091,
+    "per_class_recall": {
+     "BENIGN": 0.4967741935483871,
+     "DoS": 0.9941690962099126,
+     "GAS": 0.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.13685419060885048,
+    "accuracy": 0.4649857954545455,
+    "per_class_recall": {
+     "BENIGN": 0.49961290322580654,
+     "DoS": 0.3565014577259476,
+     "GAS": 0.08,
+     "RPM": 0.1633898305084746,
+     "SPEED": 0.16,
+     "STEERING_WHEEL": 0.52
+    }
+   },
+   "global": {
+    "macro_f1": 0.2039441581257138,
+    "accuracy": 0.5046448863636362,
+    "per_class_recall": {
+     "BENIGN": 0.5245935483870968,
+     "DoS": 0.5152186588921284,
+     "GAS": 0.16,
+     "RPM": 0.12203389830508474,
+     "SPEED": 0.15804878048780488,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.08474346108926169,
+    "Standard1DCNN": 0.04559944627502973,
+    "StandardGRU": 0.2612129729917187,
+    "LightweightBERT": 0.46001014666410683,
+    "EXLSTM": 0.04351122184908382,
+    "DAGSNet": 0.30365899153320824
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.5192338572882514,
+    "accuracy": 0.9268465909090909,
+    "per_class_recall": {
+     "BENIGN": 0.9535483870967741,
+     "DoS": 0.9941690962099126,
+     "GAS": 1.0,
+     "RPM": 0.05084745762711865,
+     "SPEED": 0.5121951219512195,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.6646976733971063,
+    "accuracy": 0.9310511363636362,
+    "per_class_recall": {
+     "BENIGN": 0.9603096774193547,
+     "DoS": 0.8742857142857139,
+     "GAS": 0.84,
+     "RPM": 0.42033898305084755,
+     "SPEED": 0.7141463414634147,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6282851390260297,
+    "accuracy": 0.9539914772727274,
+    "per_class_recall": {
+     "BENIGN": 0.9847569892473119,
+     "DoS": 0.9867055393586002,
+     "GAS": 1.0,
+     "RPM": 0.14033898305084752,
+     "SPEED": 0.5263414634146342,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5863016624746166,
+    "Standard1DCNN": 0.6365748522939182,
+    "StandardGRU": 0.596232092451415,
+    "LightweightBERT": 0.7096663746240554,
+    "EXLSTM": 0.5976965323526418,
+    "DAGSNet": 0.6402484837728307
+   }
+  },
+  {
+   "round": 9,
+   "train_loss": 0.7425940067134797,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.5303554769999823,
+   "client_train_s_mean": 0.3289329980000093,
+   "client_proto_s_mean": 0.04488918499998135,
+   "client_compress_s_mean": 0.1164035609999928,
+   "server_s": 0.6080192000001716,
+   "server_calib_s": 2.5772360000000845,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.24064533089165566,
+    "accuracy": 0.5475852272727273,
+    "per_class_recall": {
+     "BENIGN": 0.5131182795698924,
+     "DoS": 0.9941690962099126,
+     "GAS": 0.5,
+     "RPM": 0.03389830508474576,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.1435079699819627,
+    "accuracy": 0.47779829545454544,
+    "per_class_recall": {
+     "BENIGN": 0.5156473118279569,
+     "DoS": 0.35241982507288633,
+     "GAS": 0.08,
+     "RPM": 0.16677966101694922,
+     "SPEED": 0.16,
+     "STEERING_WHEEL": 0.52
+    }
+   },
+   "global": {
+    "macro_f1": 0.21052634304034443,
+    "accuracy": 0.5246306818181817,
+    "per_class_recall": {
+     "BENIGN": 0.5483010752688173,
+     "DoS": 0.5152186588921284,
+     "GAS": 0.16,
+     "RPM": 0.03864406779661017,
+     "SPEED": 0.2321951219512195,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.10882250980794254,
+    "Standard1DCNN": 0.04225379882635819,
+    "StandardGRU": 0.27039192055872674,
+    "LightweightBERT": 0.46378081253087317,
+    "EXLSTM": 0.037270721896900796,
+    "DAGSNet": 0.3146159043050807
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.5293860626417868,
+    "accuracy": 0.9332386363636364,
+    "per_class_recall": {
+     "BENIGN": 0.9621505376344086,
+     "DoS": 0.9912536443148688,
+     "GAS": 1.0,
+     "RPM": 0.03389830508474576,
+     "SPEED": 0.5121951219512195,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.6419070896852793,
+    "accuracy": 0.939005681818182,
+    "per_class_recall": {
+     "BENIGN": 0.9607397849462364,
+     "DoS": 0.9526530612244895,
+     "GAS": 0.84,
+     "RPM": 0.3010169491525423,
+     "SPEED": 0.7331707317073175,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.6420122357816789,
+    "accuracy": 0.957258522727273,
+    "per_class_recall": {
+     "BENIGN": 0.987647311827957,
+     "DoS": 0.9876384839650142,
+     "GAS": 1.0,
+     "RPM": 0.18237288135593221,
+     "SPEED": 0.5224390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5987760093007382,
+    "Standard1DCNN": 0.6390800831894455,
+    "StandardGRU": 0.631725004110062,
+    "LightweightBERT": 0.7069760572251176,
+    "EXLSTM": 0.5941438748141297,
+    "DAGSNet": 0.6735003559967999
+   }
+  },
+  {
+   "round": 10,
+   "train_loss": 0.6956256139045581,
+   "upload_bytes_mean": 184315.88,
+   "download_bytes_mean": 188876.44,
+   "client_s_mean": 0.5699312679999844,
+   "client_train_s_mean": 0.3234475649999831,
+   "client_proto_s_mean": 0.04643319000000929,
+   "client_compress_s_mean": 0.10968781300000956,
+   "server_s": 0.7189688999999362,
+   "server_calib_s": 2.776774099999784,
+   "fp32_model_bytes_mean": 3079097.92,
+   "aux_only": {
+    "macro_f1": 0.24800409433028292,
+    "accuracy": 0.5688920454545454,
+    "per_class_recall": {
+     "BENIGN": 0.5389247311827957,
+     "DoS": 0.9941690962099126,
+     "GAS": 0.5,
+     "RPM": 0.03389830508474576,
+     "SPEED": 0.0,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "group_only": {
+    "macro_f1": 0.14669492724646155,
+    "accuracy": 0.4768892045454546,
+    "per_class_recall": {
+     "BENIGN": 0.523251612903226,
+     "DoS": 0.28419825072886307,
+     "GAS": 0.08,
+     "RPM": 0.2176271186440678,
+     "SPEED": 0.16195121951219513,
+     "STEERING_WHEEL": 0.52
+    }
+   },
+   "global": {
+    "macro_f1": 0.23567183338719566,
+    "accuracy": 0.5403125,
+    "per_class_recall": {
+     "BENIGN": 0.564301075268817,
+     "DoS": 0.5152186588921284,
+     "GAS": 0.26,
+     "RPM": 0.03932203389830509,
+     "SPEED": 0.31414634146341464,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "by_group_global": {
+    "StandardMLP": 0.12643247202571298,
+    "Standard1DCNN": 0.04126377138936779,
+    "StandardGRU": 0.26554972475061195,
+    "LightweightBERT": 0.45915259122541996,
+    "EXLSTM": 0.035441477872376316,
+    "DAGSNet": 0.4360871371251868
+   },
+   "cal_aux_only": {
+    "macro_f1": 0.5187652170898444,
+    "accuracy": 0.9364346590909091,
+    "per_class_recall": {
+     "BENIGN": 0.9664516129032258,
+     "DoS": 0.9883381924198251,
+     "GAS": 1.0,
+     "RPM": 0.03389830508474576,
+     "SPEED": 0.5121951219512195,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_group_only": {
+    "macro_f1": 0.6810246633808659,
+    "accuracy": 0.9456960227272728,
+    "per_class_recall": {
+     "BENIGN": 0.9632688172043008,
+     "DoS": 0.9815743440233233,
+     "GAS": 0.84,
+     "RPM": 0.344406779661017,
+     "SPEED": 0.7390243902439028,
+     "STEERING_WHEEL": 0.84
+    }
+   },
+   "cal_global": {
+    "macro_f1": 0.637585355216479,
+    "accuracy": 0.957883522727273,
+    "per_class_recall": {
+     "BENIGN": 0.9895053763440861,
+     "DoS": 0.9876384839650142,
+     "GAS": 1.0,
+     "RPM": 0.13898305084745766,
+     "SPEED": 0.5224390243902439,
+     "STEERING_WHEEL": 1.0
+    }
+   },
+   "cal_by_group_global": {
+    "StandardMLP": 0.5721057224065919,
+    "Standard1DCNN": 0.6399612554304424,
+    "StandardGRU": 0.6322587342108784,
+    "LightweightBERT": 0.7049846723224156,
+    "EXLSTM": 0.5937226407366655,
+    "DAGSNet": 0.6735003559967999
+   },
+   "private": {
+    "macro_f1": 0.1374070042652168,
+    "accuracy": 0.43000355113636374,
+    "per_class_recall": {
+     "BENIGN": 0.47599139784946237,
+     "DoS": 0.22387755102040818,
+     "GAS": 0.15,
+     "RPM": 0.17677966101694917,
+     "SPEED": 0.1724390243902439,
+     "STEERING_WHEEL": 0.5100000000000001
+    }
+   },
+   "by_group_private": {
+    "StandardMLP": 0.051939786440026746,
+    "Standard1DCNN": 0.03619503737961943,
+    "StandardGRU": 0.27070334949985325,
+    "LightweightBERT": 0.22832973933755288,
+    "EXLSTM": 0.005668747334946493,
+    "DAGSNet": 0.21276569333248502
+   }
+  }
+ ],
+ "elapsed_s": 1264.731029510498
+}
