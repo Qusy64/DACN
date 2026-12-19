@@ -1,0 +1,132 @@
+{
+  "scope": "CPU synthetic fixtures; full server epochs. No GPU, remote action or full-data training.",
+  "source_preservation": true,
+  "cases": [
+    {
+      "case": "ciciov_k10_alpha_0.5",
+      "clients": 10,
+      "rounds": 2,
+      "lr": 1e-06,
+      "server_epochs": 100
+    },
+    {
+      "case": "ciciov_k10_alpha_0.1",
+      "clients": 10,
+      "rounds": 2,
+      "lr": 1e-06,
+      "server_epochs": 100
+    },
+    {
+      "case": "ciciov_k10_alpha_0.01",
+      "clients": 10,
+      "rounds": 2,
+      "lr": 1e-06,
+      "server_epochs": 100
+    },
+    {
+      "case": "ciciov_k100_alpha_0.5",
+      "clients": 100,
+      "rounds": 2,
+      "lr": 1e-06,
+      "server_epochs": 100
+    },
+    {
+      "case": "ciciov_k100_alpha_0.1",
+      "clients": 100,
+      "rounds": 2,
+      "lr": 1e-06,
+      "server_epochs": 100
+    },
+    {
+      "case": "ciciov_k100_alpha_0.01",
+      "clients": 100,
+      "rounds": 2,
+      "lr": 1e-06,
+      "server_epochs": 100
+    },
+    {
+      "case": "trustiov_k10_alpha_0.5",
+      "clients": 10,
+      "rounds": 2,
+      "lr": 0.01,
+      "server_epochs": 100
+    },
+    {
+      "case": "trustiov_k10_alpha_0.1",
+      "clients": 10,
+      "rounds": 2,
+      "lr": 0.01,
+      "server_epochs": 100
+    },
+    {
+      "case": "trustiov_k10_alpha_0.01",
+      "clients": 10,
+      "rounds": 2,
+      "lr": 0.01,
+      "server_epochs": 100
+    },
+    {
+      "case": "trustiov_k100_alpha_0.5",
+      "clients": 100,
+      "rounds": 2,
+      "lr": 0.01,
+      "server_epochs": 100
+    },
+    {
+      "case": "trustiov_k100_alpha_0.1",
+      "clients": 100,
+      "rounds": 2,
+      "lr": 0.01,
+      "server_epochs": 100
+    },
+    {
+      "case": "trustiov_k100_alpha_0.01",
+      "clients": 100,
+      "rounds": 2,
+      "lr": 0.01,
+      "server_epochs": 100
+    }
+  ],
+  "shell_syntax": [
+    "submit.sh",
+    "jobs/run.sbatch",
+    "backup_to_laptop.sh"
+  ],
+  "additional_cpu_checks": {
+    "CIC synthetic T10": {
+      "clients": [
+        10,
+        100
+      ],
+      "all_alphas": true,
+      "local_lr": 1e-06
+    },
+    "Trust synthetic T30": {
+      "clients": [
+        10
+      ],
+      "all_alphas": true,
+      "local_lr": 0.01
+    },
+    "CIC bounded real-data training": {
+      "clients": 10,
+      "alpha": 0.01,
+      "windows": 1470,
+      "rounds": 3,
+      "local_lr": 1e-06,
+      "server_epochs": 100,
+      "finite_updates": true,
+      "scope": "first up to 600 chronologically ordered training rows per client; client/prototype updates only"
+    }
+  },
+  "numerical_failures": {
+    "rates": [
+      0.01,
+      0.001,
+      0.0001
+    ],
+    "dataset": "CIC synthetic raw-byte fixture, K=10 alpha=0.5",
+    "round": 2,
+    "failure": "Nonfinite server contrastive loss"
+  }
+}

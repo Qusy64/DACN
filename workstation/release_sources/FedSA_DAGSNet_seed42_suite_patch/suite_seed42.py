@@ -1,0 +1,257 @@
+"""Submit or execute all twelve unchanged FedSA/DAGSNet seed42 cases in one job."""
+import argparse
+from datetime import datetime, timezone
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parent
+
+
+def helpers(root):
+    spec = importlib.util.spec_from_file_location('suite_package_manage', root / 'tools/manage.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def cases(root, helper):
+    document = helper.read_json(root / 'scenarios.json')
+    result = document['scenarios']
+    expected = {(d, k, a) for d in ('ciciov', 'trustiov') for k in (10, 100)
+                for a in ('0.5', '0.1', '0.01')}
+    if document['seed'] != 42 or document['method'] != 'FedSA' or len(result) != 12:
+        raise ValueError('Expected the twelve FedSA seed42 scenarios')
+    if {(c['dataset'], c['clients'], c['alpha']) for c in result} != expected:
+        raise ValueError('Scenario coverage differs from the frozen suite')
+    for c in result:
+        if (c['seed'], c['model'], c['batch_size'], c['rounds']) != (
+                42, 'DAGSNet', 64, 10 if c['dataset'] == 'ciciov' else 30):
+            raise ValueError('Scenario settings differ from the frozen suite')
+        if c['id'] != f"{c['dataset']}_k{c['clients']}_alpha_{c['alpha']}":
+            raise ValueError('Unexpected scenario ID')
+    return result
+
+
+def verify_package(root, python):
+    subprocess.run([python, str(root / 'tools/manage.py'), 'verify-package',
+                    '--root', str(root)], check=True)
+
+
+def submit(root):
+    root = root.resolve()
+    h = helpers(root)
+    python = os.environ.get('DACN_PYTHON', '')
+    account = os.environ.get('DACN_SLURM_ACCOUNT', '')
+    if not python or not Path(python).is_file():
+        raise ValueError('Set DACN_PYTHON to the existing venv interpreter')
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+', account) or 'REPLACE' in account:
+        raise ValueError('Set DACN_SLURM_ACCOUNT in private.env.sh')
+    verify_package(root, python)
+    selected = cases(root, h)
+    if shutil.disk_usage(root).free < 10 * 1024 ** 3:
+        raise ValueError('Less than 10 GiB free; refusing submission')
+    control = root / 'control'
+    control.mkdir(exist_ok=True)
+    lock = control / 'submit.lock'
+    lock.mkdir()  # Share the original individual-launcher submission lock.
+    try:
+        last = control / 'last_submission.json'
+        if last.exists() and time.time() - h.read_json(last)['epoch'] < 3600:
+            raise ValueError('University policy: wait at least one hour between submissions')
+        for prior in (root / 'runs').glob('*'):
+            if prior.is_dir():
+                receipt = root / 'receipts' / f'{prior.name}.json'
+                manifest = prior / 'BACKUP_MANIFEST.json'
+                if not receipt.is_file() or not manifest.is_file():
+                    raise ValueError(f'Back up and verify the previous execution first: {prior.name}')
+                value = h.read_json(receipt)
+                if (value.get('verified') is not True or value.get('run_id') != prior.name
+                        or value.get('manifest_sha256') != h.digest(manifest)):
+                    raise ValueError(f'Invalid backup receipt: {prior.name}')
+        stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        run_id = f'suite_seed42_{stamp}_{uuid.uuid4().hex[:8]}'
+        directory = h.run_path(root, run_id)
+        directory.mkdir(parents=True)
+        source = directory / 'source'
+        source.mkdir()
+        shutil.copyfile(Path(__file__), source / 'suite_seed42.py')
+        # Reuse the verified original resource/environment prefix verbatim.
+        original = (root / 'jobs/run.sbatch').read_text(encoding='utf-8')
+        prefix = original.split('RUN_ID="$1"', 1)[0]
+        if prefix == original:
+            raise ValueError('Original Slurm template no longer matches this extension')
+        script = source / 'suite.sbatch'
+        script.write_text(prefix + '"$DACN_PYTHON" -u "$ROOT/runs/$1/source/suite_seed42.py" '
+                          '_run --root "$ROOT" --run-id "$1"\n', encoding='utf-8', newline='\n')
+        metadata = dict(state='PREPARED', run_id=run_id, suite=True, method='FedSA',
+                        model='DAGSNet', seed=42, scenarios=selected, created_utc=h.utc(),
+                        coordinator_sha256=h.digest(source / 'suite_seed42.py'),
+                        slurm_script_sha256=h.digest(script))
+        h.write_json(directory / 'submission.json', metadata)
+        command = ['sbatch', '--parsable', '--account', account, '--chdir', str(root),
+                   '--output', str(directory / 'slurm.out'), '--error', str(directory / 'slurm.err'),
+                   str(script), run_id]
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, check=True)
+        except (subprocess.CalledProcessError, OSError) as error:
+            h.write_json(directory / 'submission.json', {**metadata, 'state': 'SUBMISSION_FAILED',
+                         'error': str(error), 'stderr': getattr(error, 'stderr', None)})
+            raise
+        job_id = result.stdout.strip().split(';')[0]
+        if not job_id.isdigit():
+            raise ValueError(f'Unexpected sbatch response: {result.stdout}')
+        h.write_json(directory / 'submission.json', {**metadata, 'state': 'SUBMITTED', 'job_id': job_id})
+        h.write_json(last, dict(epoch=time.time(), run_id=run_id, job_id=job_id))
+        return dict(job_id=job_id, run_id=run_id, experiments=12,
+                    output_directory=str(directory), partition='normal', max_hours=72)
+    finally:
+        lock.rmdir()
+
+
+def reports(root, directory, completed, h):
+    """Refresh canonical workbooks after each successfully validated case."""
+    import openpyxl
+    spec = importlib.util.spec_from_file_location('suite_canonical_exporter', root / 'src/export_reports.py')
+    exporter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exporter)
+    destination = directory / 'reports'
+    destination.mkdir(exist_ok=True)
+    for dataset, label in (('ciciov', 'CIC-IoV2024'), ('trustiov', 'Trust-IoV')):
+        structured = {'FedSA': {}}
+        count = 0
+        history_count = 0
+        for c in completed:
+            if c['dataset'] != dataset:
+                continue
+            result = (directory / 'runs' / c['id'] / 'results/dagsnet_compact_v2'
+                      / f"fedsa_benchmark_results_dagsnet_k{c['clients']}.json")
+            records = h.read_json(result)
+            mode = f"dirichlet_alpha_{c['alpha']}"
+            if set(records) != {mode}:
+                raise ValueError('Case JSON does not contain exactly the selected split')
+            record = records[mode]
+            structured['FedSA'].setdefault(c['clients'], {'DAGSNet': {}})['DAGSNet'][mode] = record
+            count += 1
+            history_count += len(record['round_history'])
+        if not count:
+            continue
+        book = openpyxl.Workbook()
+        exporter.build_overall_sheet(book.active, dataset, structured)
+        exporter.build_method_sheet(book.create_sheet(), 'FedSA', structured['FedSA'], dataset)
+        exporter.build_confusion_matrix_sheet(book.create_sheet(), dataset, structured)
+        temp = destination / f'{label}_Federated_Report.pending.xlsx'
+        book.save(temp)
+        book.close()
+        reopened = openpyxl.load_workbook(temp, read_only=True)
+        try:
+            if (reopened.sheetnames != ['Overall', 'FedSA', 'Confusion Matrix']
+                    or reopened['Overall'].max_row != 4 + count
+                    or reopened['FedSA'].max_row != 4 + history_count):
+                raise ValueError('Suite Excel reporting coverage differs from completed cases')
+        finally:
+            reopened.close()
+        temp.replace(destination / f'{label}_Federated_Report.xlsx')
+
+
+def execute(root, run_id):
+    root = root.resolve()
+    h = helpers(root)
+    directory = h.run_path(root, run_id)
+    metadata = h.read_json(directory / 'submission.json')
+    if not os.environ.get('SLURM_JOB_ID', '').isdigit():
+        raise ValueError('Production suite must execute inside its Slurm allocation')
+    if (directory / 'status.json').exists():
+        raise ValueError('Suite attempt already started; refusing to overwrite it')
+    if h.digest(Path(__file__)) != metadata['coordinator_sha256']:
+        raise ValueError('Coordinator snapshot checksum differs from submission')
+    if h.digest(directory / 'source/suite.sbatch') != metadata['slurm_script_sha256']:
+        raise ValueError('Slurm script checksum differs from submission')
+    completed = []
+    active = None
+    start = time.time()
+
+    def status(state, **extra):
+        h.write_json(directory / 'status.json', dict(state=state, method='FedSA', model='DAGSNet',
+                     seed=42, suite=True, run_id=run_id, completed=len(completed), total=12,
+                     completed_cases=[c['id'] for c in completed], active_case=active,
+                     updated_utc=h.utc(), elapsed_s=time.time() - start, **extra))
+
+    status('RUNNING')
+    try:
+        verify_package(root, sys.executable)
+        selected = cases(root, h)
+        if selected != metadata['scenarios']:
+            raise ValueError('Scenarios changed after submission')
+        for index, c in enumerate(selected, 1):
+            active = c['id']
+            status('RUNNING')
+            print(f"SUITE [{index}/12]: {active} | seed=42 | rounds={c['rounds']}", flush=True)
+            child = h.run_path(directory, active)
+            child.mkdir(parents=True)
+            command = [sys.executable, '-u', str(root / 'run_case.py'), '--dataset', c['dataset'],
+                       '--clients', str(c['clients']), '--alpha', c['alpha'], '--run-id', active,
+                       '--device', 'cuda', '--runs-root', str(directory)]
+            h.write_json(child / 'suite_command.json', dict(argv=command, parent_run=run_id,
+                         slurm_job_id=os.environ['SLURM_JOB_ID']))
+            with (child / 'case.log').open('w', encoding='utf-8') as log:
+                with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT, text=True, bufsize=1) as process:
+                    try:
+                        for line in process.stdout:
+                            log.write(line)
+                            log.flush()
+                            print(line, end='', flush=True)
+                        code = process.wait()
+                    except BaseException:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
+                        raise
+                if code:
+                    raise subprocess.CalledProcessError(code, command)
+            outcome = h.read_json(child / 'status.json')
+            expected = dict(state='COMPLETE', dataset=c['dataset'], clients=c['clients'],
+                            mode=f"dirichlet_alpha_{c['alpha']}", seed=42, model='DAGSNet',
+                            method='FedSA', rounds=c['rounds'], batch_size=64, device='cuda',
+                            pilot=False, benchmark_eligible=True)
+            if any(outcome.get(k) != v for k, v in expected.items()):
+                raise ValueError(f'Incomplete or mismatched production case: {active}')
+            completed.append(c)
+            reports(root, directory, completed, h)
+            status('RUNNING')
+        active = None
+        h.write_json(directory / 'coverage_seed42.json', dict(seed=42, completed=12, cases=completed))
+        status('COMPLETE')
+        print('SUITE COMPLETE: 12/12. Both dataset Excel reports are in ' + str(directory / 'reports'), flush=True)
+    except BaseException as error:
+        status('FAILED', error=f'{type(error).__name__}: {error}')
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['submit', '_run'])
+    parser.add_argument('--root', type=Path, default=ROOT)
+    parser.add_argument('--run-id')
+    args = parser.parse_args()
+    if args.action == 'submit':
+        print(json.dumps(submit(args.root)))
+    else:
+        if not args.run_id:
+            parser.error('--run-id is required')
+        execute(args.root, args.run_id)
+
+
+if __name__ == '__main__':
+    main()

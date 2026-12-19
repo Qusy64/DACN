@@ -1,0 +1,36 @@
+{
+  "method": "HC-FedIoV",
+  "seeds": [42, 1042, 2042],
+  "alphas": ["0.01", "0.1", "0.5"],
+  "datasets": {
+    "ciciov": {"rounds": 10, "train_stride": 4},
+    "trustiov": {"rounds": 30, "train_stride": 2}
+  },
+  "backbones": {
+    "StandardMLP": 16,
+    "Standard1DCNN": 16,
+    "StandardGRU": 16,
+    "LightweightBERT": 16,
+    "EXLSTM": 16,
+    "DAGSNet": 20
+  },
+  "window_size": 16,
+  "local_epochs": 1,
+  "batch_size": 512,
+  "dagsnet_batch_size": 64,
+  "eval_batch_size": 512,
+  "lr": 0.01,
+  "momentum": 0.5,
+  "hcfediov": {
+    "lambda_replay": 1.0,
+    "lambda_kd": 1.0,
+    "lambda_proto": 1.0,
+    "proto_distance": "cosine",
+    "memory_budget": 200,
+    "cb_beta": 0.999,
+    "tau_low": 0.05,
+    "tau_high": 0.2,
+    "epochs_by_level": {"low": 1, "medium": 1, "high": 2},
+    "replay_ratio_by_level": {"low": 0.25, "medium": 0.5, "high": 1.0}
+  }
+}

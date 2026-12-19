@@ -1,0 +1,73 @@
+{
+  "method": "HC-FedIoV V4",
+  "seeds": [
+    42,
+    1042,
+    2042
+  ],
+  "alphas": [
+    "0.01",
+    "0.1",
+    "0.5"
+  ],
+  "datasets": {
+    "ciciov": {
+      "rounds": 10,
+      "train_stride": 4
+    },
+    "trustiov": {
+      "rounds": 30,
+      "train_stride": 1
+    }
+  },
+  "backbones": {
+    "StandardMLP": 16,
+    "Standard1DCNN": 16,
+    "StandardGRU": 16,
+    "LightweightBERT": 16,
+    "EXLSTM": 16,
+    "DAGSNet": 20
+  },
+  "window_size": 16,
+  "local_epochs": 1,
+  "batch_size": 512,
+  "dagsnet_batch_size": 64,
+  "eval_batch_size": 512,
+  "hcfediov_v4": {
+    "local_epochs": 1,
+    "feature_dim": 128,
+    "scale": 30.0,
+    "rho": 0.9,
+    "lr": 0.01,
+    "momentum": 0.9,
+    "weight_decay": 1e-05,
+    "lr_decay": 0.99,
+    "clip_norm": 10.0,
+    "cb_beta": 0.999,
+    "shared_aux": "StandardMLP",
+    "aux_weight": 0.5,
+    "aux_min_groups": 2,
+    "aux_ramp_rounds": 5,
+    "compression": {
+      "mode": "int8_topk",
+      "topk_fraction": 0.1,
+      "warmup_rounds": 1
+    },
+    "prototype_pass": {
+      "fraction": 0.25,
+      "min_per_class": 32
+    },
+    "calibration": {
+      "samples_per_class": 1000,
+      "steps": 100,
+      "lr": 0.001,
+      "seed_offset": 99991
+    }
+  },
+  "augmentation": {
+    "ratio": 0.5,
+    "loss_weight": 1.0,
+    "covariance_shrinkage": 0.1,
+    "covariance_jitter": 1e-06
+  }
+}

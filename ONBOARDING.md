@@ -355,8 +355,10 @@ architectures across vehicles.
 
 - 100 vehicles: `HPC_Backups/<method>_mixed_3seeds/` (FedMRL in `_mixed_3seeds_r2`).
 - 500 vehicles: `HPC_Backups/<method>_mixed_k500_3seeds/` for FedProto, FedTGP, FedSA
-  and FedMRL. The FedKD 500-vehicle package exists as `workstation/releases/FedKD_mixed_k500_3seeds.zip`
-  (not in the repository), but its results are not in the backups.
+  and FedMRL. The FedKD 500-vehicle package source is in
+  `workstation/release_sources/FedKD_mixed_k500_3seeds/`, but its results are not in the backups.
+- Source code of every mixed-fleet package: `workstation/release_sources/<method>_mixed_3seeds/`
+  and `<method>_mixed_k500_3seeds/`.
 - The same Trust-IoV caveat applies: historical row partition and 7 features.
 
 ## 8. HC-FedIoV, the method we are improving
@@ -465,14 +467,15 @@ stride 2). This guide and `TRUST_IOV_HANDOFF_2026-12-18.md` supersede it.
 | `federated_train_src/<method>/` | Authors' reference code |
 | `federated_train_src/kaggle_*` | Automated Kaggle controllers |
 | `federated_train_src/Report/` | Seed-42 result workbooks of the published methods |
-| `workstation/HCFedIoV_V4Gen_3seeds/` | Frozen V4Gen release with data and maps |
+| `workstation/HCFedIoV_V4Gen_3seeds/` | Frozen V4Gen release (its `data/` folder comes from the data package) |
 | `hpc/` | Workstation package builders and templates |
 | `scratch/hcfediov_v2/` | Local research harness and tier experiments |
 | `HPC_Backups/` | Result workbooks of finished campaigns |
 | `reports/` | Implementation audits and figures |
 | `docs/` | Problem statement, terminology, literature, tables, run handoffs |
 | `skills/` | Workflows: Kaggle runs, run audits, workstation packages |
-| `Paper/README.md` | Reading list (get PDFs from the publishers) |
+| `Paper/` | Related papers (PDF), comparison table in `README.md`, method summary workbook in `Cac_Pp_lienquan/` |
+| `workstation/release_sources/` | Exact source of every workstation release that was run (52 packages, no data or environment files) |
 
 ## 13. Getting your own access
 
@@ -502,8 +505,9 @@ Neither the repository nor the data package contains credentials. Ask the group 
   checkpoints, run logs, Python environments and caches, and campaigns still in
   progress (their state files contain other members' account names).
 - **Left out as duplicates or reproducible:** extracted copies of the original archives,
-  per-capture CIC intermediate files, Kaggle upload copies. Paper PDFs are left out
-  for copyright.
+  per-capture CIC intermediate files, Kaggle upload copies, and the release ZIP files
+  themselves (their source is in `workstation/release_sources/`; their data is in the
+  data package).
 
 Because the repository is public, never commit credentials or other members' account
 names. Check `git status` before every commit.

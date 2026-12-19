@@ -1,0 +1,177 @@
+{
+  "benchmark": {
+    "clients": [
+      10,
+      100
+    ],
+    "model_dataset_fleet_groups": 16,
+    "splits": [
+      "dirichlet_alpha_0.5",
+      "dirichlet_alpha_0.1",
+      "dirichlet_alpha_0.01"
+    ],
+    "test_stride": 1,
+    "total_split_configurations": 48,
+    "track": "B",
+    "train_stride": {
+      "ciciov": 4,
+      "trustiov": 2
+    },
+    "training_seed": 42,
+    "window_size": 16
+  },
+  "claim": "Paper-based reconstruction with documented cloud, context, optimizer and buffer rules",
+  "context_hash_policy": "SHA256 over exact archived bytes including line endings and final newline; not a semantic JSON hash",
+  "context_input_policy": "Embed the exact archived JSON bytes as base64 payloads inside the future standalone script; decode, verify SHA256, parse and copy with write_bytes; no reserialization or extra Kaggle input mount required",
+  "decisions": {
+    "D01_cloud": {
+      "Eq9_update": "aggregate - current_global_parameters",
+      "category": "missing_rule_completion",
+      "extra_server_lr": null,
+      "implementation": "Load aggregate directly; difference is an update diagnostic, not an extra float32 subtract/add",
+      "rule": "global_next = sum(xi_j * rsu_parameters_j) / number_of_nonempty_uploading_rsus"
+    },
+    "D02_Eq7": {
+      "category": "notation_interpretation",
+      "rule": "delta_ij = distance(v_i, r_j) / sum_u_in_uploading_group_j(distance(v_u, r_j)) + (theta_i/90)*ln(speed_i)"
+    },
+    "D03_context": {
+      "angle_range": [
+        0,
+        90
+      ],
+      "angle_reference": "Direct synthetic acquisition-direction attribute; not derived from bearing",
+      "angle_unit": "degrees",
+      "base": "natural logarithm",
+      "category": "simulation_input",
+      "manifests": {
+        "10": {
+          "file": "TFL_CNN_context_k10.json",
+          "sha256": "291ba08c2ffcdfb091815a673003ed4e8c67ba8560d66b905d2b051ee018b2bf"
+        },
+        "100": {
+          "file": "TFL_CNN_context_k100.json",
+          "sha256": "1f62bfc7e8b7fc6fb1b570cd4e5714928c28241b6957ed1a11c8c15c1a5c840c"
+        }
+      },
+      "radius_degrees": [
+        5e-05,
+        0.0003
+      ],
+      "seed": 4242,
+      "speed_range": [
+        5,
+        25
+      ],
+      "speed_unit": "m/s",
+      "static_acquisition_snapshots": true
+    },
+    "D04_topology": {
+      "assignment": "Sort canonical integer IDs by full SHA256 of tfl_cnn/context_v1|seed=4242|assignment|K=<K>|client=<id>; split into 5 equal consecutive groups",
+      "category": "simulation_input",
+      "clients_per_rsu": {
+        "10": 2,
+        "100": 20
+      },
+      "configured_rsus": 5
+    },
+    "D05_local_optimizer": {
+      "batch_size": 512,
+      "category": "unspecified_local_update",
+      "gradient_clipping": null,
+      "local_epochs": 1,
+      "lr": 0.005,
+      "lr_location": "Published rate assigned to local SGD; location not explicit in paper",
+      "momentum": 0.0,
+      "name": "SGD",
+      "optimizer_state": "Fresh each client/round; no transfer or persistence",
+      "scheduler": null,
+      "weight_decay": 0.0
+    },
+    "D06_buffers": {
+      "category": "canonical_backbone_state_extension",
+      "integer_buffers": "Canonical float32 accumulation then cast back to reference integer dtype at EACH tier, matching load_state_dict behavior",
+      "nonparameter_buffers": "Canonical positive training-window-count weighting at both tiers",
+      "paper_omega": "Every trainable parameter including BN gamma/beta",
+      "parameter_sign_changes": "Retain printed signs; no abs/clamp/normalization"
+    },
+    "D07_stopping": {
+      "category": "benchmark_adaptation",
+      "early_stopping": false,
+      "rounds": {
+        "ciciov": 10,
+        "trustiov": 30
+      },
+      "source_experiment_max_iterations": 1000
+    },
+    "D08_security": {
+      "category": "scope_limit",
+      "cryptographic_protocol": null,
+      "execution": "Single-process numerical FL simulator",
+      "real_6G_network": false
+    },
+    "D09_participation": {
+      "J_j": "Number of eligible uploading clients supervised by RSU j",
+      "M_active": "Number of RSUs with at least one eligible update",
+      "category": "missing_edge_case_rule",
+      "eligibility": "Client can provide at least one valid batch under unchanged canonical batch-tail/singleton policy; default all backbones require at least 2 training windows",
+      "n": "Configured network capacity K, including ineligible clients",
+      "nonfinite_update": "Fail configuration; never relabel as inactive",
+      "zero_participation": "Fail configuration"
+    },
+    "D10_loss": {
+      "category": "notation_interpretation",
+      "rule": "Ordinary unweighted multiclass softmax cross-entropy from logits; no auxiliary or regularization loss"
+    },
+    "D11_backbones_and_pipeline": {
+      "backbones": [
+        "StandardMLP",
+        "Standard1DCNN",
+        "StandardGRU",
+        "LightweightBERT"
+      ],
+      "batch_tail": "Preserve inspected canonical drop_last=(num_windows>batch_size), skip batches of size<=1; report participation explicitly",
+      "category": "user_benchmark_adaptation",
+      "intra_run_architecture": "Same model structure and shared initialization for all clients",
+      "latent_dim": 128
+    },
+    "D12_evaluation": {
+      "category": "native_method_evaluation",
+      "export_round": "Final T only",
+      "rule": "Evaluate one shared global model on canonical test set once after each cloud update; no averaging across personalized clients"
+    }
+  },
+  "failure_policy": "Validate finite domains/states; fail visibly on invalid input or nonfinite states; no automatic renormalization, resampling, LR reduction or test-driven rule selection",
+  "future_resume": "No automatic resume in initial scope; every-round global model checkpoints retained",
+  "method": "TFL-CNN",
+  "method_metadata": "Separate method_config.json/context_manifest.json/aggregation_diagnostics.json sidecars plus method_config checkpoint metadata; canonical metric/report schemas retained",
+  "paper": {
+    "doi": "10.1109/TVT.2021.3077893",
+    "local_file": "Paper/Cac_Pp_lienquan/Two-Layer_Federated_Learning_With_Heterogeneous_Model_Aggregation_for_6G_Supported_Internet_of_Vehicles.pdf"
+  },
+  "plan_revision": 1,
+  "planned_files": {
+    "cells": 5,
+    "create_now": false,
+    "exporter": "/kaggle/working/export_reports.py",
+    "notebook": "federated_train_src/Src/TFL-CNN.ipynb",
+    "script": "/kaggle/working/tfl_cnn.py"
+  },
+  "printed_rules": {
+    "Eq4": "rsu_parameters = sum(delta_i * client_parameters_i) / J",
+    "Eq5": "Euclidean latitude/longitude distance",
+    "Eq6": "(theta/90)*log(speed)",
+    "Eq8": "xi_j=(J/n)*log(P_j/P_cloud)"
+  },
+  "selected_power_inputs": {
+    "P_cloud": 1.0,
+    "P_rsu": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ]
+  },
+  "status": "Selected implementation plan; no notebook created"
+}
